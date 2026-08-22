@@ -40,8 +40,6 @@ The second MISS changed because `mirror → intensifies → silent → separatio
 
 ## WHAT
 
-## 🧬 WHAT
-
 Walter is a word-level recursive acronym organism. You type `WALTER`, every letter opens a layer of candidates:
 
 - **W** → words beginning with W
