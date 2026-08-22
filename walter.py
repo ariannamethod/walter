@@ -536,9 +536,26 @@ class WWMemory:
         self.conn.execute("PRAGMA foreign_keys=ON")
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.execute("PRAGMA synchronous=NORMAL")
-        self._schema()
+        try:
+            self._schema()
+        except BaseException:
+            self.conn.close()
+            raise
 
     def _schema(self) -> None:
+        self.conn.execute(
+            "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+        )
+        raw_version = self.get_meta("db_version")
+        if raw_version is not None:
+            try:
+                stored_version = int(raw_version)
+            except ValueError as exc:
+                raise WalterError(f"invalid ww.db version: {raw_version!r}") from exc
+            if stored_version < 0 or stored_version > DB_VERSION:
+                raise WalterError(
+                    f"ww.db version {stored_version} is not readable by version {DB_VERSION}"
+                )
         self.conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS meta (
@@ -740,6 +757,20 @@ class Walter:
         ):
             key = (row["left_word"], row["middle_word"], row["right_word"])
             self.triples[key] = float(row["strength"])
+
+    # a failed turn is not experience.
+    def _reload_runtime(self) -> None:
+        self.words.clear()
+        self.by_exact.clear()
+        self.by_key.clear()
+        self.edges.clear()
+        self.triples.clear()
+        self.active_code.clear()
+        self._flown_this_turn.clear()
+        self._recent_selected.clear()
+        self.turn = int(self.db.get_meta("turn", "0") or 0)
+        self.chambers = self._load_chambers()
+        self._load_graph()
 
     def _load_chambers(self) -> list[float]:
         raw = self.db.get_meta("chambers")
@@ -1725,47 +1756,64 @@ class Walter:
         prompt = prompt.strip()
         if not prompt:
             return [], self._provisional_meta([], 0.0)
-        self.turn += 1
-        self.db.set_meta("turn", str(self.turn))
-        self._flown_this_turn.clear()
-        self.active_code.clear()
-        self._recent_selected.clear()
-        words, knock_map, novelty = self._capture_prompt(prompt)
-        knock = max(knock_map.values(), default=0.0)
-        expansions: list[Expansion] = []
-        conflicts = []
-        witnesses = []
-        for word in words:
-            expansion = self.expand_word(
-                word, words, novelty=novelty, knock=knock_map.get(word, 0.0)
-            )
-            expansions.append(expansion)
-            conflicts.append(expansion.conflict)
-            witnesses.append(expansion.witness)
-        mean_conflict = sum(conflicts) / max(1, len(conflicts))
-        mean_witness = sum(witnesses) / max(1, len(witnesses))
-        identity, gap = self._reidentify(words + [w for exp in expansions for w in exp.words], "turn")
-        meta = self.meta_walter(words, novelty=novelty, conflict=mean_conflict, knock=knock)
-        meta.ww_gap = gap
-        meta.witness = mean_witness
-        payload = {
-            "knock": knock,
-            "identity": identity,
-            "chambers": dict(zip(CHAMBERS, self.chambers)),
-            "calendar_gap": meta.calendar.gap,
-            "personal_dissonance": meta.calendar.personal_dissonance,
-            "presence": meta.presence,
-            "ww_gap": meta.ww_gap,
-            "conflict": meta.conflict,
-            "witness": meta.witness,
-            "recursion_pressure": meta.recursion_pressure,
-        }
-        self.db.conn.execute(
-            "INSERT OR REPLACE INTO turns(id,prompt,meta_json,created_at) VALUES(?,?,?,?)",
-            (self.turn, prompt, json.dumps(payload, ensure_ascii=False), self.now.isoformat()),
-        )
-        self.db.conn.commit()
-        return expansions, meta
+        try:
+            with self.db.conn:
+                persisted_turn = int(self.db.get_meta("turn", "0") or 0)
+                if persisted_turn != self.turn:
+                    self._reload_runtime()
+                self.turn += 1
+                self.db.set_meta("turn", str(self.turn))
+                self._flown_this_turn.clear()
+                self.active_code.clear()
+                self._recent_selected.clear()
+                words, knock_map, novelty = self._capture_prompt(prompt)
+                knock = max(knock_map.values(), default=0.0)
+                expansions: list[Expansion] = []
+                conflicts = []
+                witnesses = []
+                for word in words:
+                    expansion = self.expand_word(
+                        word, words, novelty=novelty, knock=knock_map.get(word, 0.0)
+                    )
+                    expansions.append(expansion)
+                    conflicts.append(expansion.conflict)
+                    witnesses.append(expansion.witness)
+                mean_conflict = sum(conflicts) / max(1, len(conflicts))
+                mean_witness = sum(witnesses) / max(1, len(witnesses))
+                identity, gap = self._reidentify(
+                    words + [word for expansion in expansions for word in expansion.words],
+                    "turn",
+                )
+                meta = self.meta_walter(
+                    words, novelty=novelty, conflict=mean_conflict, knock=knock
+                )
+                meta.ww_gap = gap
+                meta.witness = mean_witness
+                payload = {
+                    "knock": knock,
+                    "identity": identity,
+                    "chambers": dict(zip(CHAMBERS, self.chambers)),
+                    "calendar_gap": meta.calendar.gap,
+                    "personal_dissonance": meta.calendar.personal_dissonance,
+                    "presence": meta.presence,
+                    "ww_gap": meta.ww_gap,
+                    "conflict": meta.conflict,
+                    "witness": meta.witness,
+                    "recursion_pressure": meta.recursion_pressure,
+                }
+                self.db.conn.execute(
+                    "INSERT INTO turns(id,prompt,meta_json,created_at) VALUES(?,?,?,?)",
+                    (
+                        self.turn,
+                        prompt,
+                        json.dumps(payload, ensure_ascii=False),
+                        self.now.isoformat(),
+                    ),
+                )
+            return expansions, meta
+        except BaseException:
+            self._reload_runtime()
+            raise
 
     def identity(self) -> dict[str, object]:
         current = self.db.get_meta("current_walter", " ".join(ORIGIN_WALTER)) or " ".join(ORIGIN_WALTER)
