@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
 WALTER — Word Attention Lexical Transmutation Emergent Resonance.
+by Arianna Method.  
 """
 
 from __future__ import annotations
