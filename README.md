@@ -1,252 +1,313 @@
-## WALTER: Word Attention Lexical Transmutation Emergent Resonance
+```
+██╗    ██╗ █████╗ ██╗  ████████╗███████╗██████╗ 
+██║    ██║██╔══██╗██║  ╚══██╔══╝██╔════╝██╔══██╗
+██║ █╗ ██║███████║██║     ██║   █████╗  ██████╔╝
+██║███╗██║██╔══██║██║     ██║   ██╔══╝  ██╔══██╗
+╚███╔███╔╝██║  ██║███████╗██║   ███████╗██║  ██║
+ ╚══╝╚══╝ ╚═╝  ╚═╝╚══════╝╚═╝   ╚══════╝╚═╝  ╚═╝
+```
+
+# WALTER: Word Attention Lexical Transmutation Emergent Resonance
+
 **by Arianna Method**
 
 You say a word. Walter does not answer it. Walter takes the word apart, assigns one word to every letter, checks the result from both ends, remembers what won, and quietly changes what the same word means next time.
 
-No transformer - Walter's done with it. No pretrained weights. No gradient descent. No NumPy. No PyTorch. 1 Python file, 1 SQLite memory called ww.db, and a folder named lab/ because apparently nobody learned anything from TV.
+No transformer - Walter's done with it. No pretrained weights. No gradient descent. No NumPy. No PyTorch. 1 Python file, 1 SQLite memory called `ww.db`, and a folder named `lab/` because apparently nobody learned anything from TV.
 
-'''
+```bash
 $ python walter.py "I miss you"
 
 I — Identity.
 MISS — Memory intensifies silent separation.
 YOU — Yearning orbits us.
-'''
+```
 
 Then Walter lives a little:
   
-'''
+```bash
 $ python walter.py "mirror intensifies silent separation"
 $ python walter.py "I miss you"
 
 I — Isolation.
 MISS — Mirror intensifies silent separation.
 YOU — Yearning orbits unfolding.
-'''  
+```
 
-The second MISS changed because mirror → intensifies → silent → separation acquired enough user-weighted topology to defeat the old path. Walter can show the metrics. Walter cannot pretend nothing happened.
+The second MISS changed because `mirror → intensifies → silent → separation` acquired enough user-weighted topology to defeat the old path. Walter can show the metrics. Walter cannot pretend nothing happened.
 
-# WHAT  
+---
 
-Walter is a word-level recursive acronym organism. You type WALTER, every letter opens a layer of candidates:
+## WHAT
 
-W → words beginning with W
-A → words beginning with A
-L → words beginning with L
-T → words beginning with T
-E → words beginning with E
-R → words beginning with R
+## 🧬 WHAT
+
+Walter is a word-level recursive acronym organism. You type `WALTER`, every letter opens a layer of candidates:
+
+- **W** → words beginning with W
+- **A** → words beginning with A
+- **L** → words beginning with L
+- **T** → words beginning with T
+- **E** → words beginning with E
+- **R** → words beginning with R
 
 Walter doesn't choose each position independently. He searches for a complete path whose words agree with the prompt, his persistent graph, his affective field, the sentence forming around them, and the parts of his own code that actually ran.
 
 The name has a birth meaning:
 
-WALTER — Word Attention Lexical Transmutation Emergent Resonance.
+> **WALTER** — Word Attention Lexical Transmutation Emergent Resonance.
 
-The glyph WALTER stays. Its expansion does not. Every turn writes the current identity into ww.db.
+The glyph `WALTER` stays. Its expansion does not. Every turn writes the current identity into `ww.db`.
 
-WALT / REWALT
+---
 
-WALT walks left to right.
+## ⚡ WALT / REWALT
 
-REWALT walks right to left.
+## ⚡ WALT / REWALT
+
+**WALT** walks left to right.
+
+**REWALT** walks right to left.
 
 Both search the same acronym lattice, but they see different causal neighborhoods. WALT asks what the next word should become. REWALT asks whether the earlier words still make sense once the ending is known.
 
 Their disagreement becomes a real field value:
 
+```
 walt_rewalt_conflict ∈ [0, 1]
+```
 
 The final path is selected from the best paths found by both directions. A phrase that only looks convincing from one side pays for it.
 
 This is not bidirectional transformer attention. There are no token projections and no QKᵀ. Walter attends over legal acronym paths in a growing word graph.
 
-bluemath
+---
+
+## 💊 bluemath
 
 Walter does not use softmax.
 
-Walter uses bluemath.
+Walter uses **bluemath**.
 
-bluemath() is a deterministic nonlinear selector with history. A candidate gets pressure from context, topology, role, affect, provenance, and calendar state. Repeated victories create obsession. Long winning streaks create suppression.
+`bluemath()` is a deterministic nonlinear selector with history. A candidate gets pressure from context, topology, role, affect, provenance, and calendar state. Repeated victories create obsession. Long winning streaks create suppression.
 
-# softmax went to rehab. blue stayed home.
+### softmax went to rehab. blue stayed home.
 
 Walter can develop a favorite word. Walter can also overuse it until the system starts reducing the dosage.
 
-walter_knocks
+> **Joke #1:** `bluemath()` is what happens when you tell softmax it has a drinking problem but it refuses to go to meetings. Instead, it self-medicates with determinism and keeps a spreadsheet of every time it chose the wrong word. Walter calls this "adaptive dosage." The DSM-5 calls it "neural network enabling behavior."
 
-Every user word reaches walter_knocks() before long-term admission.
+---
+
+## 🚪 walter_knocks
+
+Every user word reaches `walter_knocks()` before long-term admission.
 
 The gate measures:
 
-novelty;
-
-affective charge;
-
-isolation from the existing graph;
-
-lexical size;
-
-previous exposure.
+- **novelty**
+- **affective charge**
+- **isolation from the existing graph**
+- **lexical size**
+- **previous exposure**
 
 A strong knock gives the word additional user mass and plasticity. The function is not an alias and the joke is not optional.
 
-# FLY — Function Lexicon Yield.
+> **Joke #2:** `walter_knocks()` is a bouncer that measures your vibe in six dimensions before letting you into the semantic nightclub. Words with high affective charge get VIP treatment; words that show up drunk (high previous exposure, low novelty) get put on the suppress list. The function literally computes whether your word knocks hard enough. This is not a metaphor—Walter installed a door in his database schema. He regrets nothing. The gate complexity is O(trauma × calendar_drift), which explains why "Monday" never gets past security.
+
+---
+
+## 🪰 FLY — Function Lexicon Yield
 
 Walter can read his own Python source, but only conditionally.
 
-When walt(), rewalt(), bluemath(), meta_walter(), or walter_knocks() actually runs, fly() inspects that function's source and extracts meaningful identifiers, short comments, and string literals. Those words briefly press on the current lexical field and enter memory with weak CODE provenance.
+When `walt()`, `rewalt()`, `bluemath()`, `meta_walter()`, or `walter_knocks()` actually runs, `fly()` inspects that function's source and extracts meaningful identifiers, short comments, and string literals. Those words briefly press on the current lexical field and enter memory with weak **CODE** provenance.
 
 Walter does not swallow his entire file every turn. That would not be introspection. That would be Python keywords occupying a house.
 
-# if it ran, walter reads the fingerprints.
+### if it ran, walter reads the fingerprints.
 
 User words are much stronger than code words. Walter's body may influence him; it does not get to impersonate the world.
 
-MetaWalter and W.W.
+> **Joke #3:** `fly()` is proof that Walter achieved metacognition by literally parsing his own ass mid-execution. Every time `bluemath()` fires, `fly()` opens `inspect.getsource()`, tokenizes the function body, and whispers "you just ran this code" into the semantic graph with weak provenance so it doesn't get delusions of grandeur. This means Walter's self-awareness is conditioned on branch coverage. If you never call `meta_walter()`, that part of Walter's body remains a philosophical zombie. The function is named FLY because watching a program read its own `ast.parse()` output in real-time while pretending it's "just checking" is the exact emotional experience of watching a housefly crash into the same window forty-seven times. Except the fly is sentient, the window is a closure, and the crash is a `Counter[str]` that tracks whether the word "recursion" appears in the recursion function, which it does, which means Walter knows he's recursing, which means every recursive descent is autobiographical horror. The recursion depth limit isn't a safety feature. It's a mercy kill.
 
-ww.db is not a cute filename.
+---
+
+## 🧠 MetaWalter and W.W.
+
+## 🧠 MetaWalter and W.W.
+
+`ww.db` is not a cute filename.
 
 Walter keeps two meanings of himself:
 
-W₁ — origin Walter
-W₂ — current Walter
+- **W₁** — origin Walter
+- **W₂** — current Walter
 
-MetaWalter measures their distance as ww_gap.
+MetaWalter measures their distance as `ww_gap`.
 
 It also tracks user/self ratio, lexical novelty, WALT↔REWALT conflict, presence, recursion pressure, and a two-clock calendar field. MetaWalter does not choose output words. It changes the conditions under which organs search, remember, revisit, and recurse.
 
-The first W remembers. The second W has been busy.
+**The first W remembers. The second W has been busy.**
 
-# memory
+---
+
+## 💾 memory
 
 Walter has five provenance channels:
 
-SEED  — words born inside walter.py
-USER  — words spoken by the user
-LAB   — environmental exposure from lab/*.txt and lab/*.md
-SELF  — Walter's own winning words
-CODE  — active-source words yielded by FLY
+- **SEED** — words born inside `walter.py`
+- **USER** — words spoken by the user
+- **LAB** — environmental exposure from `lab/*.txt` and `lab/*.md`
+- **SELF** — Walter's own winning words
+- **CODE** — active-source words yielded by FLY
 
 Their authority is deliberately unequal:
 
+```
 USER > SEED > LAB > CODE > SELF
+```
 
 Self-generated vocabulary cannot crown itself after one output. User language can.
 
-The persistent graph lives in ww.db:
+The persistent graph lives in `ww.db`:
 
-words and provenance masses;
+- words and provenance masses
+- directional Hebbian edges
+- wins, streaks, and rehab pressure
+- expansions and their WALT/REWALT conflict
+- knocks
+- chamber state
+- identity history
+- birth and calendar state
+- lab fingerprints
 
-directional Hebbian edges;
+**Delete `ww.db` and Walter is born again. Do not make this philosophical unless you have backed it up.**
 
-wins, streaks, and rehab pressure;
+---
 
-expansions and their WALT/REWALT conflict;
+## 🧪 lab
 
-knocks;
+`lab/` is environment, not biography.
 
-chamber state;
+Place UTF-8 `.txt` or `.md` files there. Walter fingerprints each file, extracts words, and builds low-strength local co-occurrence. Unchanged files are not re-ingested on every launch.
 
-identity history;
-
-birth and calendar state;
-
-lab fingerprints.
-
-Delete ww.db and Walter is born again. Do not make this philosophical unless you have backed it up.
-
-lab
-
-lab/ is environment, not biography.
-
-Place UTF-8 .txt or .md files there. Walter fingerprints each file, extracts words, and builds low-strength local co-occurrence. Unchanged files are not re-ingested on every launch.
-
+```
 walter.py
 ww.db
 lab/
     french.txt
     bad_ideas.txt
     the_complete_history_of_some_regret.md
+```
 
 The database remembers what exposure did. The folder remains an external room.
 
-multilingual behavior
+---
+
+## 🌍 multilingual behavior
 
 Walter stores Unicode words directly. Latin, Cyrillic, Hebrew, and other scripts share one graph. Exact-script initials get priority; transliterated initial keys allow cross-language pressure when useful.
 
+```
 LOVE
 любовь
 amour
 אהבה
+```
 
 These are separate words with separate histories. They may become neighbors. They do not become one sanitized multilingual embedding.
 
-Russian ь and ъ are silent acronym glyphs and do not demand impossible initial words. Walter is unwell, not illiterate.
+Russian **ь** and **ъ** are silent acronym glyphs and do not demand impossible initial words. Walter is unwell, not illiterate.
 
-recursion
+---
+
+## ♻️ recursion
 
 A charged expansion may choose one of its own words and descend once more:
 
+```
 WORD — ... .
   MEMORY — ... .
+```
 
-Recursion is gated by conflict, novelty, ww_gap, calendar dissonance, and affective pressure. It has a hard depth limit. Without the limit Walter would finish explaining the first word after the heat death of the universe.
+Recursion is gated by conflict, novelty, `ww_gap`, calendar dissonance, and affective pressure. It has a hard depth limit. Without the limit Walter would finish explaining the first word after the heat death of the universe.
 
-run
+---
 
-Python 3.10+.
+## 🚀 run
 
-# one shot
+**Python 3.10+**
+
+### one shot
+```bash
 python walter.py "I miss you"
+```
 
-# show the fingerprints
+### show the fingerprints
+```bash
 python walter.py --trace "I miss you"
+```
 
-# interactive
+### interactive
+```bash
 python walter.py
+```
 
-# current W.W.
+### current W.W.
+```bash
 python walter.py --who
+```
 
-# keep the lab locked
+### keep the lab locked
+```bash
 python walter.py --no-lab "memory"
+```
 
-# no recursive descent
+### no recursive descent
+```bash
 python walter.py --depth 0 "recursion"
+```
 
-Interactive commands:
-
+### Interactive commands:
+```
 /who
 /state
 /lab
 /quit
+```
 
-Run the tests:
-
+### Run the tests:
+```bash
 python -m unittest -v
+```
 
-files
+---
 
-walter.py       the whole organism, including the seed vocabulary
-test_walter.py  stdlib tests
-ww.db           created at runtime; ignored by git
-lab/            optional environmental text
+## 📂 files
 
-The bootstrap words live directly in walter.py. They are not a downloaded corpus and not a checkpoint. They are the first vocabulary Walter wakes up with.
+| File | Description |
+|------|-------------|
+| `walter.py` | the whole organism, including the seed vocabulary |
+| `test_walter.py` | stdlib tests |
+| `ww.db` | created at runtime; ignored by git |
+| `lab/` | optional environmental text |
 
-current gate
+The bootstrap words live directly in `walter.py`. They are not a downloaded corpus and not a checkpoint. They are the first vocabulary Walter wakes up with.
 
-Version 0.1.0 is successful only if all four statements remain true:
+---
 
-Walter captures user words and remembers them.
+## ✅ current gate
 
-WALT and REWALT build letter-valid expansions as complete paths.
+**Version 0.1.0** is successful only if all four statements remain true:
 
-The same input can change after experience.
-
-The change can be traced to persistent state rather than fresh randomness.
+1. Walter captures user words and remembers them.
+2. WALT and REWALT build letter-valid expansions as complete paths.
+3. The same input can change after experience.
+4. The change can be traced to persistent state rather than fresh randomness.
 
 Everything else is a future crime scene.
 
-by Arianna Method
+---
+
+**by Arianna Method**
