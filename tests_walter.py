@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import ast
 import datetime as dt
+import os
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -118,6 +121,8 @@ class WalterTests(unittest.TestCase):
             self.assertGreater(walter.words["left"].code_mass, 0.0)
             self.assertIn("walt", walter._flown_this_turn)
             self.assertIn("rewalt", walter._flown_this_turn)
+            self.assertIn("walt_knocks", walter._flown_this_turn)
+            self.assertIn("witness", walter._flown_this_turn)
         finally:
             walter.close()
 
@@ -177,6 +182,171 @@ class WalterTests(unittest.TestCase):
             self.assertGreater(conn.execute("SELECT COUNT(*) FROM words").fetchone()[0], 100)
         finally:
             conn.close()
+
+    def test_v2_bootstrap_has_more_drawers(self) -> None:
+        walter = self.make_walter()
+        try:
+            report = walter.vocabulary_report()
+            self.assertGreaterEqual(report["total"], 1580)
+            self.assertGreaterEqual(report["scripts"]["cyrillic"], 250)
+            self.assertGreaterEqual(report["scripts"]["hebrew"], 180)
+            self.assertEqual(report["weak_latin"], [])
+            self.assertGreaterEqual(report["latin_initials"]["x"], 12)
+            self.assertGreaterEqual(report["latin_initials"]["z"], 20)
+        finally:
+            walter.close()
+
+
+    def test_hebrew_keeps_its_own_room_when_the_room_is_large_enough(self) -> None:
+        walter = self.make_walter()
+        try:
+            expansions, _ = walter.speak("שלום אהבה")
+            chosen = [word for expansion in expansions for word in expansion.words]
+            self.assertTrue(chosen)
+            self.assertTrue(all(walter.words[word].script == "hebrew" for word in chosen))
+        finally:
+            walter.close()
+
+    def test_triples_and_witness_survive_the_interrogation(self) -> None:
+        walter = self.make_walter()
+        try:
+            expansions, _ = walter.speak("memory intensifies silent separation")
+            self.assertGreater(walter._triple("memory", "intensifies", "silent"), 0.0)
+            self.assertTrue(all(0.0 <= expansion.witness <= 1.0 for expansion in expansions))
+            row = walter.db.conn.execute(
+                "SELECT witness FROM expansions ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+            self.assertIsNotNone(row)
+            self.assertGreaterEqual(row["witness"], 0.0)
+        finally:
+            walter.close()
+
+    def test_bootstrap_migration_does_not_reseed_the_first_childhood(self) -> None:
+        memory = wm.WWMemory(self.db)
+        try:
+            memory.set_meta("bootstrap_version", "walter-bootstrap-1")
+            memory.conn.execute("DELETE FROM meta WHERE key='bootstrap_layers'")
+            memory.conn.execute(
+                """
+                INSERT INTO words(
+                    norm,surface,initial_exact,initial_key,script,role,
+                    seed_mass,user_mass,self_mass,lab_mass,code_mass,exposures,
+                    first_turn,last_turn,wins,streak,last_win_turn,
+                    fear,love,rage,void,flow,complex
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                """,
+                (
+                    "intensifies", "intensifies", "i", "i", "latin", "verb",
+                    1.0, 7.0, 0.0, 0.0, 0.0, 9.0,
+                    0, 0, 0.0, 0, -999999,
+                    0.0, 1.0, 0.0, 0.5, 0.0, 0.0,
+                ),
+            )
+            memory.conn.commit()
+        finally:
+            memory.close()
+
+        walter = self.make_walter()
+        try:
+            word = walter.words["intensifies"]
+            self.assertEqual(word.user_mass, 7.0)
+            self.assertEqual(word.exposures, 9.0)
+            layers = set(__import__("json").loads(walter.db.get_meta("bootstrap_layers") or "[]"))
+            self.assertEqual(layers, {
+                "walter-bootstrap-1",
+                "walter-bootstrap-2-core",
+                "walter-bootstrap-2-rare",
+            })
+        finally:
+            walter.close()
+
+    def test_walt_knocks_cross_examines_both_beams(self) -> None:
+        walter = self.make_walter()
+        try:
+            forward = [
+                wm.PathScore(("memory", "intensifies"), 10.0),
+                wm.PathScore(("mirror", "invites"), 9.0),
+            ]
+            reverse = [
+                wm.PathScore(("memory", "intensifies"), 11.0),
+                wm.PathScore(("mirror", "integrates"), 8.0),
+            ]
+            pressure, conflict, overlap = walter.walt_knocks(forward, reverse)
+            self.assertGreater(pressure[("memory", "intensifies")], 0.5)
+            self.assertEqual(len(overlap), 2)
+            self.assertLess(conflict, 0.5)
+
+            disjoint = [wm.PathScore(("movement", "inherits"), 11.0)]
+            _, worse, _ = walter.walt_knocks(forward, disjoint)
+            self.assertGreater(worse, conflict)
+        finally:
+            walter.close()
+
+    def test_v1_database_migrates_without_losing_the_body(self) -> None:
+        conn = sqlite3.connect(self.db)
+        conn.executescript(
+            """
+            CREATE TABLE expansions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                turn INTEGER NOT NULL,
+                input_word TEXT NOT NULL,
+                phrase TEXT NOT NULL,
+                forward_score REAL NOT NULL,
+                reverse_score REAL NOT NULL,
+                total_score REAL NOT NULL,
+                conflict REAL NOT NULL,
+                depth INTEGER NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            INSERT INTO expansions(
+                turn,input_word,phrase,forward_score,reverse_score,total_score,conflict,depth,created_at
+            ) VALUES(1,'miss','memory intensifies silent separation',1,1,2,0,0,'old');
+            """
+        )
+        conn.commit()
+        conn.close()
+
+        walter = self.make_walter()
+        try:
+            columns = {
+                row["name"] for row in walter.db.conn.execute("PRAGMA table_info(expansions)")
+            }
+            self.assertIn("knock", columns)
+            row = walter.db.conn.execute(
+                "SELECT phrase,knock FROM expansions WHERE input_word='miss'"
+            ).fetchone()
+            self.assertEqual(row["phrase"], "memory intensifies silent separation")
+            self.assertEqual(row["knock"], 0.0)
+            self.assertEqual(walter.db.get_meta("db_version"), "2")
+        finally:
+            walter.close()
+
+    def test_candidate_cabinet_ignores_python_hash_weather(self) -> None:
+        script = Path(__file__).parent / "walter.py"
+        outputs = []
+        for seed in ("1", "999"):
+            db = self.root / f"ww-{seed}.db"
+            env = dict(os.environ, PYTHONHASHSEED=seed)
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(script),
+                    "--db",
+                    str(db),
+                    "--lab",
+                    str(self.lab),
+                    "--no-lab",
+                    "--depth",
+                    "0",
+                    "xylophone",
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            outputs.append(result.stdout)
+        self.assertEqual(outputs[0], outputs[1])
 
 
 if __name__ == "__main__":
