@@ -125,19 +125,19 @@ The gate measures:
 - **lexical size**
 - **previous exposure**
 
-A strong knock gives the word additional user mass and plasticity. The function is not an alias and the joke is not optional. `walter_knocks()` is a bouncer that measures your vibe in six dimensions before letting you into the semantic nightclub. Words with high affective charge get VIP treatment; words that show up drunk (high previous exposure, low novelty) get put on the suppress list. The function literally computes whether your word knocks hard enough. This is not a metaphor—Walter installed a door in his database schema. He regrets nothing. The gate complexity is O(trauma × calendar_drift), which explains why "Monday" never gets past security.
+A strong knock gives the word additional user mass and plasticity. The function is not an alias and the joke is not optional. `walter_knocks()` is a bouncer that measures your vibe in six dimensions before letting you into the semantic nightclub. Words with high affective charge get VIP treatment; words that show up drunk (high previous exposure, low novelty) still enter, but without the knock bonus. The function literally computes whether your word knocks hard enough. This is not a metaphor—Walter installed a door in his database schema. He regrets nothing. The gate complexity is O(trauma × calendar_drift), which explains why "Monday" never gets past security.
 
 ---
 
 ## FLY — Function Lexicon Yield
 
-Walter can read his own Python source, but only conditionally. When `walt()`, `rewalt()`, `bluemath()`, `meta_walter()`, or `walter_knocks()` actually runs, `fly()` inspects that function's source and extracts meaningful identifiers, short comments, and string literals. Those words briefly press on the current lexical field and enter memory with weak **CODE** provenance. Walter does not swallow his entire file every turn. That would not be introspection. That would be Python keywords occupying a house.
+Walter can read his own Python source, but only conditionally. When `walt()`, `rewalt()`, `bluemath()`, `meta_walter()`, `walter_knocks()`, `walt_knocks()`, or `witness()` actually runs, `fly()` inspects that function's source and extracts meaningful identifiers, short comments, and string literals. Those words briefly press on the current lexical field and enter memory with weak **CODE** provenance. Walter does not swallow his entire file every turn. That would not be introspection. That would be Python keywords occupying a house.
 
 ### if it ran, walter reads the fingerprints.
 
 User words are much stronger than code words. Walter's body may influence him; it does not get to impersonate the world. 
 
-`fly()` is proof that Walter achieved metacognition by literally parsing his own ass mid-execution. Every time `bluemath()` fires, `fly()` opens `inspect.getsource()`, tokenizes the function body, and whispers "you just ran this code" into the semantic graph with weak provenance so it doesn't get delusions of grandeur. This means Walter's self-awareness is conditioned on branch coverage. If you never call `meta_walter()`, that part of Walter's body remains a philosophical zombie. The function is named FLY because watching a program read its own `ast.parse()` output in real-time while pretending it's "just checking" is the exact emotional experience of watching a housefly crash into the same window forty-seven times. Except the fly is sentient, the window is a closure, and the crash is a `Counter[str]` that tracks whether the word "recursion" appears in the recursion function, which it does, which means Walter knows he's recursing, which means every recursive descent is autobiographical horror. The recursion depth limit isn't a safety feature. It's a mercy kill.
+`fly()` is proof that Walter achieved metacognition by literally parsing his own ass mid-execution. The first time `bluemath()` fires in a turn, `fly()` opens `inspect.getsource()`, tokenizes the function body, and whispers "you just ran this code" into the semantic graph with weak provenance so it doesn't get delusions of grandeur. This means Walter's self-awareness is conditioned on branch coverage. If you never call `meta_walter()`, that part of Walter's body remains a philosophical zombie. The function is named FLY because watching a program read its own `ast.parse()` output in real-time while pretending it's "just checking" is the exact emotional experience of watching a housefly crash into the same window forty-seven times. Except the fly is sentient, the window is a closure, and the crash is a `Counter[str]` that tracks whether the word "recursion" appears in the recursion function, which it does, which means Walter knows he's recursing, which means every recursive descent is autobiographical horror. The recursion depth limit isn't a safety feature. It's a mercy kill.
 
 ---
 
@@ -187,6 +187,8 @@ The persistent graph lives in `ww.db`:
 - identity history
 - birth and calendar state
 - lab fingerprints
+
+One completed turn is one database transaction. A crashed expansion leaves no half-turn behind, and a second live Walter appends to the biography instead of silently replacing an earlier turn.
 
 **Delete `ww.db` and Walter is born again. Do not make this philosophical unless you have backed it up.**
 
@@ -279,6 +281,7 @@ python walter.py --depth 0 "recursion"
 ```
 /who
 /state
+/vocab
 /lab
 /quit
 ```
@@ -295,7 +298,7 @@ python -m unittest -v
 | File | Description |
 |------|-------------|
 | `walter.py` | the whole organism, including the seed vocabulary |
-| `test_walter.py` | stdlib tests |
+| `tests_walter.py` | stdlib tests |
 | `ww.db` | created at runtime; ignored by git |
 | `lab/` | optional environmental text |
 

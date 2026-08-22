@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import walter as wm
@@ -87,6 +88,52 @@ class WalterTests(unittest.TestCase):
             self.assertTrue(self.db.exists())
         finally:
             walter.close()
+
+    def test_failed_turn_leaves_no_biography_and_runtime_recovers(self) -> None:
+        walter = self.make_walter()
+        try:
+            with mock.patch.object(
+                walter, "expand_word", side_effect=RuntimeError("fault after capture")
+            ):
+                with self.assertRaisesRegex(RuntimeError, "fault after capture"):
+                    walter.speak("quuxinterruption")
+
+            self.assertEqual(walter.turn, 0)
+            self.assertNotIn("quuxinterruption", walter.words)
+            self.assertEqual(
+                walter.db.conn.execute(
+                    "SELECT COUNT(*) FROM knocks WHERE word='quuxinterruption'"
+                ).fetchone()[0],
+                0,
+            )
+            self.assertEqual(
+                walter.db.conn.execute("SELECT COUNT(*) FROM turns").fetchone()[0], 0
+            )
+
+            expansions, _ = walter.speak("quuxinterruption")
+            self.assertTrue(expansions)
+            self.assertEqual(walter.turn, 1)
+        finally:
+            walter.close()
+
+    def test_two_live_bodies_append_turns_instead_of_replacing_them(self) -> None:
+        first = self.make_walter()
+        second = self.make_walter()
+        try:
+            first.speak("first process word")
+            second.speak("second process word")
+
+            rows = second.db.conn.execute(
+                "SELECT id,prompt FROM turns ORDER BY id"
+            ).fetchall()
+            self.assertEqual(
+                [(row["id"], row["prompt"]) for row in rows],
+                [(1, "first process word"), (2, "second process word")],
+            )
+            self.assertEqual(second.turn, 2)
+        finally:
+            first.close()
+            second.close()
 
 
     def test_clean_bodies_make_the_same_first_cut(self) -> None:
@@ -320,6 +367,32 @@ class WalterTests(unittest.TestCase):
             self.assertEqual(walter.db.get_meta("db_version"), "2")
         finally:
             walter.close()
+
+    def test_future_database_version_is_refused_without_rewriting_it(self) -> None:
+        conn = sqlite3.connect(self.db)
+        conn.execute("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        conn.execute("INSERT INTO meta(key,value) VALUES('db_version','999')")
+        conn.commit()
+        conn.close()
+
+        with self.assertRaisesRegex(wm.WalterError, "version 999"):
+            wm.WWMemory(self.db)
+
+        conn = sqlite3.connect(self.db)
+        try:
+            self.assertEqual(
+                conn.execute(
+                    "SELECT value FROM meta WHERE key='db_version'"
+                ).fetchone()[0],
+                "999",
+            )
+            self.assertIsNone(
+                conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name='words'"
+                ).fetchone()
+            )
+        finally:
+            conn.close()
 
     def test_candidate_cabinet_ignores_python_hash_weather(self) -> None:
         script = Path(__file__).parent / "walter.py"
