@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
-this is WALTER — Word Attention Lexical Transmutation Emergent Resonator.
-
+WALTER — Word Attention Lexical Transmutation Emergent Resonance.
 """
 
 from __future__ import annotations
@@ -27,9 +26,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Sequence
 
-VERSION = "0.1.0"
-DB_VERSION = 1
-BOOTSTRAP_VERSION = "walter-bootstrap-1"
+VERSION = "0.2.0"
+DB_VERSION = 2
+BOOTSTRAP_VERSION = "walter-bootstrap-2"
 ORIGIN_WALTER = (
     "word",
     "attention",
@@ -43,6 +42,9 @@ CH = {name: i for i, name in enumerate(CHAMBERS)}
 EPOCH = dt.date(2024, 10, 3)
 SILENT_GLYPHS = {"ь", "ъ", "׳", "״"}
 MAX_WORD_LEN = 48
+CANDIDATE_LIMIT = 96
+KNOCK_PATHS = 24
+WITNESS_PATHS = 18
 
 # the first body. it has not met you yet.
 BOOTSTRAP = r"""
@@ -61,7 +63,7 @@ TIME+COMPLEX :: time/n calendar/n day/n night/n yesterday/n tomorrow/n anniversa
 BODY+VOID :: body/n chest/n throat/n hands/n skin/n bone/n stomach/n nerve/n breath/n pulse/n pain/n tension/n shiver/n pressure/n wound/n
 SPEECH+COMPLEX :: sentence/n phrase/n poem/n voice/n speak/v whispers/v says/v writes/v reads/v tells/v names/v asks/v answers/v story/n coda/n
 CODE+COMPLEX :: python/n function/n source/n file/n code/n branch/n gate/n state/n memory/n database/n graph/n edge/n node/n loop/n parse/v capture/v persist/v inspect/v
-COMPLEX+RAGE :: knock/v knocks/v door/n witness/n collapse/v choose/v decides/v dosage/n obsession/n relapse/n rehab/n blue/a meth/n math/n
+COMPLEX+RAGE :: knock/v knocks/v door/n witness/n collapse/v choose/v decides/v dosage/n obsession/n relapse/n rehab/n blue/a math/n
 COMPLEX+FLOW :: forward/a backward/a reverse/a walt/n rewalt/n path/n lattice/n beam/n candidate/n winner/n score/n pressure/n attractor/n collapse/n
 COMPLEX+VOID :: fly/v function/n lexicon/n yield/n active/a organ/n source/n self/p reads/v body/n anatomy/n line/n comment/n literal/n
 NEUTRAL :: a/p an/p the/p this/p that/p these/p those/p I/p you/p he/p she/p we/p they/p it/p my/p your/p our/p their/p is/v are/v was/v were/v be/v
@@ -86,6 +88,97 @@ FEAR+VOID :: פחד/n ריק/n אובדן/n גלות/n קור/n רעד/n גבו�
 NATURE :: tree/n root/n seed/n leaf/n stone/n sky/n moon/n star/n dawn/n dusk/n rain/n storm/n ocean/n shore/n sand/n salt/n fire/n smoke/n ember/n
 """
 
+# more drawers. same basement.
+BOOTSTRAP_V2 = r"""
+MIND+COMPLEX :: abstraction/n agency/n answer/n awareness/n belief/n cognition/n concept/n consciousness/n contour/n decision/n definition/n doubt/n idea/n intention/n interpretation/n intuition/n knowledge/n logic/n model/n notion/n perception/n reason/n recognition/n reflection/n representation/n subject/n thought/n understanding/n viewpoint/n
+MIND+COMPLEX :: anomaly/n argument/n assumption/n category/n contradiction/n criterion/n deduction/n distinction/n evidence/n explanation/n hypothesis/n implication/n premise/n principle/n proof/n question/n theorem/n truth/n variable/n verdict/n
+MEMORY+VOID :: archive/n afterimage/n biography/n bruise/n continuity/n diary/n fossil/n ghost/n history/n inheritance/n imprint/n lineage/n memorial/n recollection/n record/n remainder/n repetition/n revenant/n snapshot/n testimony/n witness/n
+MEMORY+LOVE :: cherish/v cling/v forgive/v keep/v recall/v recognize/v recover/v remember/v retain/v revisit/v save/v treasure/v carry/v inherit/v return/v
+RELATION+LOVE :: attachment/n bond/n companion/n connection/n encounter/n friendship/n kinship/n nearness/n promise/n reciprocity/n relation/n shelter/n solidarity/n union/n welcome/n
+RELATION+LOVE :: adore/v approach/v belong/v comfort/v connect/v encounter/v forgive/v gather/v greet/v hold/v join/v kiss/v meet/v protect/v receive/v remain/v shelter/v stay/v trust/v
+MOTION+FLOW :: acceleration/n arc/n arrival/n ascent/n circulation/n course/n descent/n escape/n flight/n gait/n journey/n migration/n path/n pivot/n route/n spiral/n turn/n vector/n wandering/n
+MOTION+FLOW :: advance/v arrive/v bend/v circulate/v cross/v descend/v drift/v escape/v float/v fly/v follow/v migrate/v orbit/v pass/v rise/v rotate/v run/v slide/v spiral/v travel/v wander/v
+PRESSURE+RAGE :: attack/n collision/n compression/n defiance/n fracture/n impact/n resistance/n revolt/n shock/n strain/n stress/n rupture/n rebellion/n refusal/n
+PRESSURE+RAGE :: attack/v crack/v crush/v defy/v explode/v fight/v fracture/v ignite/v pierce/v push/v rebel/v reject/v resist/v shatter/v split/v tear/v
+FEAR+VOID :: abyss/n anxiety/n caution/n dread/n exposure/n panic/n peril/n suspicion/n vertigo/n vulnerability/n nightmare/n omen/n uncertainty/n
+FEAR+VOID :: avoid/v conceal/v freeze/v hesitate/v hide/v recoil/v retreat/v shake/v suspect/v warn/v withdraw/v
+BODY+VOID :: ankle/n artery/n back/n blood/n brain/n collarbone/n eye/n face/n finger/n flesh/n heartbeat/n jaw/n lung/n muscle/n rib/n shoulder/n skull/n spine/n tongue/n vein/n
+BODY+FLOW :: blink/v bleed/v breathe/v clench/v cough/v crawl/v exhale/v inhale/v pulse/v reach/v shake/v shiver/v swallow/v tremble/v walk/v
+TIME+COMPLEX :: afterward/r before/r beginning/n duration/n epoch/n instant/n interval/n lateness/n moment/n noon/n origin/n recurrence/n sequence/n simultaneity/n sunrise/n sunset/n timeline/n while/n
+TIME+COMPLEX :: ancient/a early/a eternal/a immediate/a late/a periodic/a previous/a recent/a recurring/a sudden/a temporary/a timeless/a
+SPEECH+COMPLEX :: accent/n articulation/n clause/n dialogue/n diction/n discourse/n grammar/n idiom/n metaphor/n narrative/n pronunciation/n question/n reply/n rhetoric/n stanza/n statement/n syllable/n utterance/n vocabulary/n
+SPEECH+COMPLEX :: articulate/v confess/v declare/v describe/v explain/v interrupt/v mention/v pronounce/v quote/v recite/v repeat/v reply/v reveal/v sing/v stutter/v translate/v utter/v
+CODE+COMPLEX :: algorithm/n argument/n array/n byte/n cache/n call/n class/n closure/n commit/n compiler/n constant/n database/n exception/n expression/n frame/n glyph/n index/n iterator/n kernel/n method/n module/n object/n parser/n process/n program/n runtime/n schema/n stack/n thread/n token/n variable/n
+CODE+COMPLEX :: allocate/v compile/v decode/v encode/v execute/v hash/v index/v inspect/v iterate/v load/v normalize/v persist/v route/v score/v serialize/v trace/v update/v validate/v
+WORLD+FLOW :: air/n bridge/n cave/n city/n cloud/n coast/n forest/n garden/n glass/n hill/n house/n island/n lake/n meadow/n road/n room/n sea/n street/n valley/n window/n
+WORLD+VOID :: basement/n corridor/n grave/n hallway/n ruin/n cellar/n tunnel/n wasteland/n winter/n darkness/n distance/n
+NATURE+FLOW :: aurora/n branch/n brook/n canyon/n comet/n constellation/n desert/n eclipse/n fern/n galaxy/n glacier/n grove/n lightning/n moss/n nebula/n planet/n reef/n thunder/n waterfall/n
+NATURE+FLOW :: bloom/v burn/v fall/v freeze/v grow/v melt/v rain/v shine/v sprout/v thaw/v
+SELF+COMPLEX :: boundary/n character/n choice/n face/n identity/n mask/n name/n person/n self/n signature/n singularity/n subjectivity/n presence/n origin/n
+SELF+COMPLEX :: become/v change/v choose/v differ/v exist/v identify/v persist/v recognize/v refuse/v remain/v transform/v
+VERBS+FLOW :: accepts/v admits/v alters/v appears/v awakens/v balances/v begins/v binds/v calls/v changes/v closes/v compares/v continues/v cuts/v detects/v divides/v doubts/v emerges/v ends/v examines/v exposes/v forms/v generates/v hears/v interrupts/v learns/v measures/v notices/v observes/v questions/v repairs/v repeats/v resolves/v responds/v searches/v selects/v separates/v starts/v tests/v unfolds/v verifies/v watches/v
+ADJECTIVES+COMPLEX :: absent/a abstract/a accidental/a anxious/a asymmetric/a awake/a backward/a bounded/a causal/a coherent/a conditional/a deliberate/a deterministic/a divided/a dormant/a dynamic/a embodied/a emotional/a external/a finite/a forward/a fractured/a hidden/a indirect/a internal/a lexical/a local/a measurable/a nonlinear/a persistent/a recursive/a relational/a reversible/a semantic/a somatic/a stable/a temporal/a uncertain/a visible/a
+ADVERBS+COMPLEX :: again/r already/r always/r backward/r clearly/r deeply/r elsewhere/r eventually/r exactly/r forward/r gently/r honestly/r inward/r later/r nearly/r never/r quietly/r rarely/r slowly/r suddenly/r together/r underneath/r
+RARE+COMPLEX :: jagged/a jolt/n journey/n judgment/n junction/n justify/v kaleidoscope/n kinetic/a labyrinth/n lucid/a mnemonic/a nocturne/n oblique/a oracle/n peculiar/a quasar/n query/n quiet/a quotient/n radical/a riddle/n syntax/n tangent/n ultraviolet/a unspoken/a vortex/n whisper/n xenial/a xeric/a xylophone/n yahrzeit/n yield/v yonder/r youth/n zeal/n zenith/n zero/n zigzag/n zone/n
+RARE+FLOW :: jump/v kneel/v launch/v oscillate/v quiver/v rotate/v vibrate/v whirl/v xerox/v yawn/v zigzag/v
+RARE+VOID :: jaded/a knotted/a lonely/a mute/a nameless/a opaque/a queer/a severed/a vacant/a withdrawn/a xeno/a yellow/a
+
+FR_CORE+COMPLEX :: abstraction/n accord/n attention/n avenir/n choix/n conscience/n contradiction/n définition/n doute/n énigme/n esprit/n idée/n identité/n langage/n logique/n mémoire/n monde/n origine/n paradoxe/n pensée/n présence/n question/n raison/n relation/n sens/n signe/n vérité/n voix/n
+FR_CORE+LOVE :: amour/n attachement/n baiser/n chaleur/n confiance/n désir/n douceur/n étreinte/n lien/n proximité/n retour/n tendresse/n toi/p nous/p ensemble/r
+FR_CORE+VOID :: absence/n adieu/n cendre/n cicatrice/n deuil/n distance/n effacement/n exil/n fantôme/n manque/n nuit/n oubli/n perte/n silence/n solitude/n vide/n
+FR_CORE+FLOW :: chemin/n courant/n danse/n dérive/n mouvement/n passage/n pluie/n rythme/n rivière/n souffle/n vague/n voyage/n
+FR_CORE+VERBS :: aimer/v attendre/v avancer/v devenir/v dire/v écrire/v écouter/v exister/v garder/v lire/v manquer/v marcher/v mourir/v naître/v oublier/v parler/v revenir/v sentir/v suivre/v tomber/v transformer/v vivre/v voir/v
+FR_CORE+ADJ :: ancien/a bleu/a brisé/a calme/a caché/a étrange/a fragile/a humain/a intérieur/a lointain/a lumineux/a muet/a profond/a récursif/a vivant/a
+FR_CORE+RARE :: ailleurs/r aujourd’hui/r demain/r jamais/r maintenant/r parfois/r pourquoi/r toujours/r xénial/a zénith/n
+
+RU_CORE+COMPLEX :: абстракция/n агентность/n аргумент/n внимание/n выбор/n гипотеза/n граница/n доказательство/n идея/n идентичность/n истина/n категория/n конфликт/n логика/n модель/n наблюдение/n определение/n парадокс/n понятие/n причина/n решение/n смысл/n сознание/n субъект/n теория/n утверждение/n факт/n форма/n
+RU_CORE+MEMORY :: архив/n биография/n воспоминание/n история/n наследие/n отпечаток/n память/n повторение/n прошлое/n свидетельство/n след/n шрам/n
+RU_CORE+LOVE :: близость/n верность/n доверие/n дружба/n желание/n забота/n любовь/n нежность/n объятие/n связь/n тепло/n тоска/n человек/n
+RU_CORE+VOID :: бездна/n забвение/n изгнание/n исчезновение/n конец/n могила/n одиночество/n отсутствие/n пепел/n потеря/n пустота/n разлука/n тень/n тишина/n холод/n
+RU_CORE+FLOW :: ветер/n волна/n движение/n дорога/n дождь/n дыхание/n маршрут/n музыка/n переход/n путь/n ритм/n течение/n шаг/n
+RU_CORE+BODY :: голова/n горло/n грудь/n живот/n кожа/n кость/n кровь/n ладонь/n лёгкое/n нерв/n плечо/n позвоночник/n пульс/n рука/n сердце/n тело/n
+RU_CORE+VERBS :: бежать/v бояться/v видеть/v выбирать/v говорить/v дышать/v ждать/v жить/v забывать/v знать/v идти/v ломать/v любить/v меняться/v молчать/v наблюдать/v помнить/v появляться/v признавать/v разбирать/v решать/v рождаться/v следовать/v слышать/v смотреть/v существовать/v терять/v чувствовать/v читать/v
+RU_CORE+VERBS :: возвращаться/v держать/v искать/v касаться/v кричать/v лететь/v оставаться/v открывать/v падать/v писать/v повторять/v превращаться/v принимать/v продолжать/v разрушать/v расти/v сохранять/v спрашивать/v умирать/v уходить/v
+RU_CORE+ADJ :: бесконечный/a близкий/a внутренний/a глубокий/a живой/a забытый/a настоящий/a невидимый/a нелинейный/a новый/a обратный/a одинокий/a открытый/a прошлый/a рекурсивный/a сильный/a странный/a тихий/a хрупкий/a целый/a
+RU_CORE+ADV :: всегда/r вместе/r внутри/r вчера/r дальше/r медленно/r никогда/r опять/r рядом/r сегодня/r снова/r тихо/r уже/r
+RU_CORE+RARE :: ёж/n ёмкость/n жажда/n жертва/n зенит/n йота/n кварц/n крик/n щель/n щит/n ыканье/n эхо/n юность/n ядро/n ярость/n
+
+HE_CORE+COMPLEX :: אמת/n אפשרות/n בחירה/n גבול/n דמות/n הגדרה/n היגיון/n הבנה/n זהות/n זמן/n חידה/n ידע/n כוונה/n לוגיקה/n משמעות/n מחשבה/n מודל/n מקור/n נוכחות/n סיבה/n סתירה/n עובדה/n עולם/n עיקרון/n פרדוקס/n שאלה/n שפה/n תודעה/n תשובה/n
+HE_CORE+LOVE :: אהבה/n אמון/n בית/n געגוע/n חום/n חיבוק/n ידידות/n קשר/n קרבה/n רוך/n רצון/n שמירה/n יחד/r
+HE_CORE+VOID :: אבדן/n אפר/n בדידות/n גלות/n היעדר/n זיכרון/n חושך/n לילה/n מוות/n מרחק/n צלקת/n פרידה/n פחד/n ריק/n שקט/n
+HE_CORE+FLOW :: אוויר/n גל/n דרך/n זרימה/n מסע/n מעבר/n מים/n מוזיקה/n נהר/n נשימה/n קצב/n תנועה/n
+HE_CORE+VERBS :: אוהב/v בוחר/v בונה/v זוכר/v חוזר/v חי/v חושב/v יודע/v כותב/v לומד/v מדבר/v מגיע/v משתנה/v נושם/v עובר/v קורא/v רואה/v שומע/v שומר/v
+HE_CORE+ADJ :: אחר/a אמיתי/a כחול/a חי/a חבוי/a פנימי/a עמוק/a רקורסיבי/a שבור/a שקט/a
+HE_CORE+RARE :: גשר/n דלת/n וידוי/n חור/n טעות/n יקום/n כוכב/n לב/n מנהרה/n נר/n סוד/n ענן/n צל/n קצה/n ראש/n שמש/n תהום/n
+"""
+
+# the weak letters complained. this was a mistake.
+BOOTSTRAP_V2_RARE = r"""
+# the alphabet had weak spots. walter took it personally.
+RARE+COMPLEX :: jagged/a jealous/a joyful/a journal/n journey/n judge/n judgment/n junction/n justice/n jolt/n joke/n joins/v jolts/v judges/v justifies/v
+RARE+COMPLEX :: quality/n quarry/n query/n quest/n question/n queue/n quiet/n quirk/n quotient/n quick/a queer/a quiet/a questions/v queues/v quivers/v
+RARE+COMPLEX :: x-axis/n x-coordinate/n xenial/a xenic/a xeric/a xerography/n xylem/n xylophone/n xylophonic/a x-rays/v
+RARE+COMPLEX :: zany/a zeal/n zealous/a zenith/n zero/n zephyr/n zigzag/n zipper/n zither/n zodiac/n zonal/a zone/n zoom/v zigzags/v
+FLOW+COMPLEX :: gathers/v glides/v grows/v guides/v hovers/v keeps/v launches/v lingers/v unfolds/v veers/v vibrates/v wanders/v yields/v
+COMPLEX :: glimpse/n hinge/n interval/n keyhole/n margin/n mechanism/n neighborhood/n opening/n remainder/n seam/n witness/n viewpoint/n
+SPEECH+COMPLEX :: joins/v quotes/v questions/v utters/v voices/v whispers/v yells/v names/v notices/v narrates/v
+ADJ :: vigilant/a vivid/a vulnerable/a unusual/a urgent/a useful/a vacant/a visible/a young/a yellow/a
+FR_CORE+RARE :: jadis/r jamais/r joie/n journal/n jugement/n question/n quête/n quai/n quelque/p quiet/a xénial/a xylophone/n zèle/n zénith/n zéro/n zone/n
+FR_CORE+VERBS :: joint/v juge/v questionne/v quitte/v revient/v veille/v voyage/v
+RU_CORE+RARE :: едва/r единство/n естественный/a ёж/n ёмкость/n ёлка/n йота/n йод/n йога/n фильм/n форма/n фраза/n хрупкость/n холод/n хаос/n цель/n цикл/n человек/n чувство/n шёпот/n шаг/n щель/n щит/n щепотка/n эхо/n энергия/n юность/n юг/n юмор/n ядро/n ясность/n ярость/n
+RU_CORE+VERBS :: ёжится/v йдёт/v формирует/v хранит/v чувствует/v шепчет/v щадит/v эволюционирует/v является/v
+HE_CORE+COMPLEX :: בדיקה/n בחירה/n גבול/n גשר/n דיבור/n דלת/n דרך/n ודאות/n ויכוח/n ויתור/n ורד/n זיכרון/n זרם/n חיבור/n חידה/n חלון/n טעות/n טבע/n טקסט/n ידיעה/n יום/n יקום/n כיוון/n כוונה/n לשון/n לב/n מסר/n מבט/n מרחב/n נקודה/n נתיב/n סיבה/n סף/n עולם/n עומק/n עין/n עבר/n עתיד/n פנים/n פתח/n צורה/n צומת/n צעקה/n קצה/n קול/n קשר/n רגע/n רצון/n שאלה/n שינוי/n שם/n תשובה/n תנועה/n
+HE_CORE+VERBS :: בודק/v בוחר/v בונה/v גדל/v דוחה/v הולך/v ויתר/v זוכר/v זורם/v חושב/v טועה/v יודע/v כותב/v לומד/v מדבר/v מגיע/v משנה/v נוגע/v נוסע/v עובר/v פותח/v צועק/v קורא/v רואה/v שואל/v שומע/v שומר/v חוזר/v
+HE_CORE+ADJ :: ברור/a גלוי/a דומם/a ודאי/a חבוי/a טהור/a ישן/a כבד/a כחול/a מלא/a מוזר/a נסתר/a עמוק/a פתוח/a צלול/a קרוב/a רחוק/a שבור/a שלם/a שונה/a
+"""
+
+BOOTSTRAP_LAYERS = (
+    ("walter-bootstrap-1", BOOTSTRAP),
+    ("walter-bootstrap-2-core", BOOTSTRAP_V2),
+    ("walter-bootstrap-2-rare", BOOTSTRAP_V2_RARE),
+)
+
+
 TAG_ALIASES = {
     "TIME": "complex",
     "BODY": "void",
@@ -97,6 +190,18 @@ TAG_ALIASES = {
     "RARE": "complex",
     "RU_CORE": "complex",
     "NATURE": "flow",
+    "MIND": "complex",
+    "MEMORY": "void",
+    "RELATION": "love",
+    "MOTION": "flow",
+    "PRESSURE": "rage",
+    "WORLD": "flow",
+    "SELF": "complex",
+    "VERBS": "flow",
+    "ADJECTIVES": "complex",
+    "ADVERBS": "complex",
+    "FR_CORE": "complex",
+    "HE_CORE": "complex",
 }
 
 ROLE_NAMES = {
@@ -199,6 +304,8 @@ class Expansion:
     reverse_score: float
     total_score: float
     conflict: float
+    knock: float
+    witness: float
     depth: int = 0
     children: list["Expansion"] = field(default_factory=list)
 
@@ -234,6 +341,7 @@ class MetaState:
     recursion_pressure: float
     forward_bias: float
     reverse_bias: float
+    witness: float = 0.0
 
 
 class WalterError(RuntimeError):
@@ -290,7 +398,10 @@ def extract_words(text: str) -> list[str]:
 
 
 def strip_marks(char: str) -> str:
-    decomposed = unicodedata.normalize("NFKD", char.casefold())
+    folded = char.casefold()
+    if folded in {"ё", "й"}:
+        return folded
+    decomposed = unicodedata.normalize("NFKD", folded)
     return "".join(c for c in decomposed if not unicodedata.category(c).startswith("M"))
 
 
@@ -490,11 +601,24 @@ class WWMemory:
                 reverse_score REAL NOT NULL,
                 total_score REAL NOT NULL,
                 conflict REAL NOT NULL,
+                knock REAL NOT NULL DEFAULT 0,
+                witness REAL NOT NULL DEFAULT 0,
                 depth INTEGER NOT NULL,
                 created_at TEXT NOT NULL
             );
 
             CREATE INDEX IF NOT EXISTS idx_expansions_word ON expansions(input_word, turn DESC);
+
+            CREATE TABLE IF NOT EXISTS triples (
+                left_word TEXT NOT NULL,
+                middle_word TEXT NOT NULL,
+                right_word TEXT NOT NULL,
+                strength REAL NOT NULL,
+                last_turn INTEGER NOT NULL,
+                PRIMARY KEY(left_word, middle_word, right_word)
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_triples_middle ON triples(middle_word);
 
             CREATE TABLE IF NOT EXISTS identities (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -522,8 +646,23 @@ class WWMemory:
             );
             """
         )
-        self.set_meta("db_version", str(DB_VERSION), overwrite=False)
+        self._migrate()
+        self.set_meta("db_version", str(DB_VERSION))
         self.conn.commit()
+
+    # old alibis stay admissible.
+    def _migrate(self) -> None:
+        columns = {
+            row["name"] for row in self.conn.execute("PRAGMA table_info(expansions)")
+        }
+        if "knock" not in columns:
+            self.conn.execute(
+                "ALTER TABLE expansions ADD COLUMN knock REAL NOT NULL DEFAULT 0"
+            )
+        if "witness" not in columns:
+            self.conn.execute(
+                "ALTER TABLE expansions ADD COLUMN witness REAL NOT NULL DEFAULT 0"
+            )
 
     def get_meta(self, key: str, default: str | None = None) -> str | None:
         row = self.conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
@@ -565,6 +704,7 @@ class Walter:
         self.by_exact: dict[str, set[str]] = defaultdict(set)
         self.by_key: dict[str, set[str]] = defaultdict(set)
         self.edges: dict[str, dict[str, float]] = defaultdict(dict)
+        self.triples: dict[tuple[str, str, str], float] = {}
         self.active_code: Counter[str] = Counter()
         self._fly_cache: dict[str, Counter[str]] = {}
         self._flown_this_turn: set[str] = set()
@@ -594,6 +734,11 @@ class Walter:
             self._index_word(word)
         for row in self.db.conn.execute("SELECT src,dst,strength FROM edges"):
             self.edges[row["src"]][row["dst"]] = float(row["strength"])
+        for row in self.db.conn.execute(
+            "SELECT left_word,middle_word,right_word,strength FROM triples"
+        ):
+            key = (row["left_word"], row["middle_word"], row["right_word"])
+            self.triples[key] = float(row["strength"])
 
     def _load_chambers(self) -> list[float]:
         raw = self.db.get_meta("chambers")
@@ -626,10 +771,32 @@ class Walter:
                 (self.turn, origin, 0.0, "birth", self.now.isoformat()),
             )
 
+    # childhood is append-only. old alibis keep their fingerprints.
     def _seed_bootstrap(self) -> None:
-        if self.db.get_meta("bootstrap_version") == BOOTSTRAP_VERSION:
-            return
-        for raw_line in BOOTSTRAP.splitlines():
+        seeded: set[str] = set()
+        raw = self.db.get_meta("bootstrap_layers")
+        if raw:
+            try:
+                seeded.update(str(item) for item in json.loads(raw))
+            except (TypeError, json.JSONDecodeError):
+                seeded.clear()
+        else:
+            legacy = self.db.get_meta("bootstrap_version")
+            if legacy == "walter-bootstrap-1":
+                seeded.add("walter-bootstrap-1")
+            elif legacy == "walter-bootstrap-2":
+                seeded.update({"walter-bootstrap-1", "walter-bootstrap-2-core"})
+        for layer, corpus in BOOTSTRAP_LAYERS:
+            if layer in seeded:
+                continue
+            self._seed_layer(corpus)
+            seeded.add(layer)
+            self.db.set_meta("bootstrap_layers", json.dumps(sorted(seeded)))
+            self.db.conn.commit()
+        self.db.set_meta("bootstrap_version", BOOTSTRAP_VERSION)
+
+    def _seed_layer(self, corpus: str) -> None:
+        for raw_line in corpus.splitlines():
             line = raw_line.strip()
             if not line or line.startswith("#") or "::" not in line:
                 continue
@@ -657,8 +824,7 @@ class Walter:
                 self._upsert_word(norm, surface, "seed", 1.0, role=role, chambers=tuple(chamber))
                 line_words.append(norm)
             self._connect_window(line_words, source="seed", window=4, base=0.72)
-        self.db.set_meta("bootstrap_version", BOOTSTRAP_VERSION)
-        self.db.conn.commit()
+            self._connect_triples(line_words, source="seed", base=0.42)
 
     def _index_word(self, word: WordState) -> None:
         self.words[word.norm] = word
@@ -760,6 +926,9 @@ class Walter:
     def _edge(self, src: str, dst: str) -> float:
         return self.edges.get(src, {}).get(dst, 0.0)
 
+    def _triple(self, left: str, middle: str, right: str) -> float:
+        return self.triples.get((left, middle, right), 0.0)
+
     def _add_edge(self, src: str, dst: str, amount: float, *, floor: bool = False) -> None:
         if not src or not dst or src == dst:
             return
@@ -785,6 +954,46 @@ class Walter:
                 self._add_edge(src, dst, amount, floor=(source == "seed"))
                 self._add_edge(dst, src, amount * 0.72, floor=(source == "seed"))
 
+    def _add_triple(
+        self,
+        left: str,
+        middle: str,
+        right: str,
+        amount: float,
+        *,
+        floor: bool = False,
+    ) -> None:
+        if not left or not middle or not right:
+            return
+        if len({left, middle, right}) < 2:
+            return
+        key = (left, middle, right)
+        old = self.triples.get(key, 0.0)
+        value = max(old, amount) if floor else min(64.0, old + amount)
+        self.triples[key] = value
+        self.db.conn.execute(
+            """
+            INSERT INTO triples(left_word,middle_word,right_word,strength,last_turn)
+            VALUES(?,?,?,?,?)
+            ON CONFLICT(left_word,middle_word,right_word)
+            DO UPDATE SET strength=excluded.strength,last_turn=excluded.last_turn
+            """,
+            (left, middle, right, value, self.turn),
+        )
+
+    def _connect_triples(
+        self,
+        words: Sequence[str],
+        *,
+        source: str,
+        base: float,
+    ) -> None:
+        for i in range(len(words) - 2):
+            self._add_triple(
+                words[i], words[i + 1], words[i + 2], base,
+                floor=(source == "seed"),
+            )
+
     # the lab is exposure. the database is the alibi.
     def ingest_lab(self, force: bool = False) -> int:
         self.lab_path.mkdir(parents=True, exist_ok=True)
@@ -808,6 +1017,7 @@ class Walter:
             for word in words:
                 self._upsert_word(word, word, "lab", 0.18, chambers=inherited)
             self._connect_window(words, source="lab", window=5, base=0.13)
+            self._connect_triples(words, source="lab", base=0.07)
             self.db.conn.execute(
                 """
                 INSERT INTO lab_files(path,sha256,ingested_turn,words) VALUES(?,?,?,?)
@@ -969,6 +1179,7 @@ class Walter:
             amount = 1.0 + (0.75 * knock if knock >= 0.58 else 0.0)
             self._upsert_word(word, word, "user", amount, chambers=inherited)
         self._connect_window(words, source="user", window=5, base=0.46)
+        self._connect_triples(words, source="user", base=0.31)
         self._update_chambers(prompt, words)
         novelty = new_count / max(1, len(words))
         return words, knocks, novelty
@@ -987,16 +1198,25 @@ class Walter:
             fallback = normalize_word(glyph)
             word = self._upsert_word(fallback, fallback, "self", 0.02, role="unknown")
             candidates = [word]
+        same = [word for word in candidates if word.script == target_script]
+        foreign = [word for word in candidates if word.script != target_script]
+        if target_script != "other" and len(same) >= 8:
+            foreign = [
+                word for word in foreign
+                if word.user_mass >= 1.5 or word.lab_mass >= 1.0
+            ]
+            candidates = same + foreign[:6]
         candidates.sort(
             key=lambda word: (
-                word.initial_exact == exact,
-                word.initial_key == key,
-                word.script == target_script,
-                word.total_mass,
-            ),
-            reverse=True,
+                -(word.initial_exact == exact),
+                -(word.script == target_script),
+                -(word.initial_key == key),
+                -word.user_mass,
+                -word.total_mass,
+                word.norm,
+            )
         )
-        return candidates[:64]
+        return candidates[:CANDIDATE_LIMIT]
 
     def _prompt_affinity(self, candidate: str, context: Sequence[str]) -> float:
         if not context:
@@ -1039,10 +1259,18 @@ class Walter:
     ) -> float:
         exact = strip_marks(glyph)
         key = initial_key(exact)
+        target_script = script_of(input_word)
+        context_scripts = {script_of(word) for word in context if any(ch.isalpha() for ch in word)}
+        multilingual = len(context_scripts) > 1
         score = 0.0
         score += 1.65 if candidate.initial_exact == exact else 0.0
         score += 0.78 if candidate.initial_key == key else -0.25
-        score += 0.36 if candidate.script == script_of(input_word) else 0.0
+        if candidate.script == target_script:
+            score += 0.64
+        elif multilingual:
+            score -= 0.08
+        else:
+            score -= 0.56
         score += 0.34 * math.log1p(max(0.0, candidate.total_mass))
         score += 0.70 * clamp(self._prompt_affinity(candidate.norm, context), 0.0, 2.0)
         score += 0.58 * vector_cosine(candidate.chambers, context_vector)
@@ -1051,6 +1279,10 @@ class Walter:
             score += 0.88 * clamp(self._edge(previous, candidate.norm), 0.0, 2.4)
         if next_word:
             score += 0.88 * clamp(self._edge(candidate.norm, next_word), 0.0, 2.4)
+        if previous and next_word:
+            score += 0.96 * clamp(
+                self._triple(previous, candidate.norm, next_word), 0.0, 2.6
+            )
         if candidate.norm in used:
             score -= 2.2
         if candidate.norm == input_word:
@@ -1062,7 +1294,7 @@ class Walter:
         score += 0.14 * stable_unit(candidate.norm, f"{input_word}:{position}")
         return score
 
-    # left hand first. Walter has a system.
+    # left hand first. he has a system.
     def walt(
         self,
         input_word: str,
@@ -1091,7 +1323,7 @@ class Walter:
             beam = expanded[:beam_size]
         return beam
 
-    # right hand checks the stuff. noone leaves early.
+    # right hand checks the story. nobody leaves early.
     def rewalt(
         self,
         input_word: str,
@@ -1141,6 +1373,10 @@ class Walter:
             if i:
                 previous = sequence[i - 1]
                 score += 0.84 * clamp(self._edge(previous, word), 0.0, 2.5)
+            if i >= 2:
+                score += 0.74 * clamp(
+                    self._triple(sequence[i - 2], sequence[i - 1], word), 0.0, 2.5
+                )
         score += self._sentence_score(path)
         if reverse:
             score *= 0.88 + 0.24 * meta.reverse_bias
@@ -1160,6 +1396,10 @@ class Walter:
             if i:
                 prev = self.words[path[i - 1]]
                 score += 0.42 * ROLE_TRANSITIONS.get((prev.role, word.role), 0.0)
+            if i >= 2:
+                score += 0.26 * math.tanh(
+                    self._triple(path[i - 2], path[i - 1], norm)
+                )
         center = mean_vector(vectors)
         score += 0.48 * sum(vector_cosine(vector, center) for vector in vectors) / len(vectors)
         score -= 0.62 * (len(path) - len(set(path)))
@@ -1177,6 +1417,111 @@ class Walter:
                 penalty += 2.4 / (1 + age)
         return penalty
 
+    def _beam_support(
+        self,
+        paths: Sequence[PathScore],
+        width: int,
+    ) -> list[dict[str, float]]:
+        support: list[dict[str, float]] = [defaultdict(float) for _ in range(width)]
+        for rank, item in enumerate(paths[:KNOCK_PATHS]):
+            if len(item.words) != width:
+                continue
+            weight = 1.0 / math.pow(rank + 1.0, 0.78)
+            for position, word in enumerate(item.words):
+                support[position][word] += weight
+        for position in range(width):
+            total = sum(support[position].values())
+            if total > 0.0:
+                support[position] = {
+                    word: value / total for word, value in support[position].items()
+                }
+        return support
+
+    # walt knocks. rewalt opens with a chain on the door.
+    def walt_knocks(
+        self,
+        forward: Sequence[PathScore],
+        reverse: Sequence[PathScore],
+    ) -> tuple[dict[tuple[str, ...], float], float, tuple[float, ...]]:
+        self.fly("walt_knocks")
+        if not forward or not reverse:
+            return {}, 1.0, ()
+        width = len(forward[0].words)
+        left = self._beam_support(forward, width)
+        right = self._beam_support(reverse, width)
+        overlap: list[float] = []
+        for position in range(width):
+            names = set(left[position]) | set(right[position])
+            overlap.append(sum(min(left[position].get(name, 0.0), right[position].get(name, 0.0)) for name in names))
+        conflict = clamp(1.0 - (sum(overlap) / max(1, width)), 0.0, 1.0)
+        pool = {item.words for item in forward[:KNOCK_PATHS]}
+        pool.update(item.words for item in reverse[:KNOCK_PATHS])
+        raw_pressure: dict[tuple[str, ...], float] = {}
+        for path in pool:
+            if len(path) != width:
+                raw_pressure[path] = 0.0
+                continue
+            answers = []
+            for position, word in enumerate(path):
+                a = left[position].get(word, 0.0)
+                b = right[position].get(word, 0.0)
+                answers.append(math.sqrt(a * b))
+            raw_pressure[path] = sum(answers) / max(1, width)
+        peak = max(raw_pressure.values(), default=0.0)
+        pressure = {
+            path: clamp(value / peak, 0.0, 1.0) if peak > 1e-12 else 0.0
+            for path, value in raw_pressure.items()
+        }
+        return pressure, conflict, tuple(overlap)
+
+    # every word gets one chair. no lawyer.
+    def witness(
+        self,
+        input_word: str,
+        path: Sequence[str],
+        context: Sequence[str],
+        meta: MetaState,
+    ) -> float:
+        self.fly("witness")
+        glyphs = letters_only(input_word)
+        if not path or len(path) != len(glyphs):
+            return 0.0
+        context_vector = self._context_vector(context)
+        target_script = script_of(input_word)
+        survived: list[float] = []
+        for position, chosen in enumerate(path):
+            previous = path[position - 1] if position else None
+            next_word = path[position + 1] if position + 1 < len(path) else None
+            used = set(path)
+            used.discard(chosen)
+            chosen_state = self.words[chosen]
+            chosen_raw = self._raw_candidate_score(
+                chosen_state, glyphs[position], position, len(path), context,
+                context_vector, previous, next_word, used, meta, input_word,
+            )
+            chosen_blue = self.bluemath(chosen_state, chosen_raw, meta)
+            rival = -math.inf
+            for candidate in self._candidate_pool(glyphs[position], target_script)[:24]:
+                if candidate.norm == chosen:
+                    continue
+                raw = self._raw_candidate_score(
+                    candidate, glyphs[position], position, len(path), context,
+                    context_vector, previous, next_word, used, meta, input_word,
+                )
+                rival = max(rival, self.bluemath(candidate, raw, meta))
+            margin = 2.0 if rival == -math.inf else chosen_blue - rival
+            survival = 1.0 / (1.0 + math.exp(-clamp(margin, -12.0, 12.0)))
+            survived.append(survival)
+        local = sum(survived) / len(survived)
+        testimony = 0.0
+        if len(path) >= 3:
+            evidence = [
+                math.tanh(self._triple(path[i], path[i + 1], path[i + 2]))
+                for i in range(len(path) - 2)
+            ]
+            testimony = sum(evidence) / len(evidence)
+        return clamp(0.82 * local + 0.18 * testimony, 0.0, 1.0)
+
     def _collapse_paths(
         self,
         input_word: str,
@@ -1184,30 +1529,35 @@ class Walter:
         reverse: Sequence[PathScore],
         context: Sequence[str],
         meta: MetaState,
-    ) -> tuple[tuple[str, ...], float, float, float, float]:
+        knock_pressure: dict[tuple[str, ...], float],
+        conflict: float,
+    ) -> tuple[tuple[str, ...], float, float, float, float, float, float]:
         if not forward or not reverse:
             raise WalterError("walt and rewalt left separate crime scenes")
         best_f = forward[0].words
         best_r = reverse[0].words
-        position_agreement = sum(a == b for a, b in zip(best_f, best_r)) / max(1, len(best_f))
-        set_agreement = len(set(best_f) & set(best_r)) / max(1, len(set(best_f) | set(best_r)))
-        conflict = clamp(1.0 - (0.72 * position_agreement + 0.28 * set_agreement), 0.0, 1.0)
         pool: dict[tuple[str, ...], None] = {}
-        for item in list(forward[:18]) + list(reverse[:18]):
+        for item in list(forward[:KNOCK_PATHS]) + list(reverse[:KNOCK_PATHS]):
             pool[item.words] = None
-        candidates: list[tuple[float, tuple[str, ...], float, float]] = []
+        candidates: list[tuple[float, tuple[str, ...], float, float, float]] = []
         for path in pool:
             fscore = self._path_score(path, context, meta, reverse=False)
             rscore = self._path_score(path, context, meta, reverse=True)
             consensus = 0.0
-            consensus += 0.38 * sum(a == b for a, b in zip(path, best_f)) / max(1, len(path))
-            consensus += 0.38 * sum(a == b for a, b in zip(path, best_r)) / max(1, len(path))
-            total = meta.forward_bias * fscore + meta.reverse_bias * rscore + consensus
+            consensus += 0.24 * sum(a == b for a, b in zip(path, best_f)) / max(1, len(path))
+            consensus += 0.24 * sum(a == b for a, b in zip(path, best_r)) / max(1, len(path))
+            knock = knock_pressure.get(path, 0.0)
+            total = meta.forward_bias * fscore + meta.reverse_bias * rscore + consensus + 1.35 * knock
             total -= self._phrase_penalty(input_word, path)
-            candidates.append((total, path, fscore, rscore))
+            candidates.append((total, path, fscore, rscore, knock))
         candidates.sort(key=lambda item: item[0], reverse=True)
-        total, path, fscore, rscore = candidates[0]
-        return path, fscore, rscore, total, conflict
+        examined: list[tuple[float, tuple[str, ...], float, float, float, float]] = []
+        for total, path, fscore, rscore, knock in candidates[:WITNESS_PATHS]:
+            seen = self.witness(input_word, path, context, meta)
+            examined.append((total + 1.45 * seen, path, fscore, rscore, knock, seen))
+        examined.sort(key=lambda item: item[0], reverse=True)
+        total, path, fscore, rscore, knock, seen = examined[0]
+        return path, fscore, rscore, total, conflict, knock, seen
 
     def _identity_gap(self, phrase: str) -> float:
         origin = (self.db.get_meta("origin_walter", "") or "").split()
@@ -1278,24 +1628,23 @@ class Walter:
         norm = normalize_word(input_word)
         glyphs = letters_only(norm)
         if not glyphs:
-            return Expansion(norm, (), 0.0, 0.0, 0.0, 0.0, depth)
+            return Expansion(norm, (), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, depth)
         provisional = self._provisional_meta(context, novelty, knock)
         forward = self.walt(norm, glyphs, context, provisional)
         reverse = self.rewalt(norm, glyphs, context, provisional)
-        first_conflict = clamp(
-            1.0 - sum(a == b for a, b in zip(forward[0].words, reverse[0].words)) / max(1, len(glyphs)),
-            0.0, 1.0,
-        )
+        knock_pressure, first_conflict, _ = self.walt_knocks(forward, reverse)
         meta = self.meta_walter(context, novelty=novelty, conflict=first_conflict, knock=knock)
-        path, fscore, rscore, total, conflict = self._collapse_paths(
-            norm, forward, reverse, context, meta,
+        path, fscore, rscore, total, conflict, cross_knock, seen = self._collapse_paths(
+            norm, forward, reverse, context, meta, knock_pressure, first_conflict,
         )
-        expansion = Expansion(norm, path, fscore, rscore, total, conflict, depth)
+        expansion = Expansion(
+            norm, path, fscore, rscore, total, conflict, cross_knock, seen, depth
+        )
         if learn:
             self._learn_expansion(expansion, context)
             self._record_expansion(expansion)
         if allow_recursion and depth < self.max_depth:
-            gate = meta.recursion_pressure + 0.18 * conflict
+            gate = meta.recursion_pressure + 0.18 * conflict + 0.10 * (1.0 - seen)
             if gate >= 0.54 and path:
                 child_norm = self._recursive_target(path, context)
                 if child_norm and child_norm != norm and len(letters_only(child_norm)) <= 12:
@@ -1339,18 +1688,20 @@ class Walter:
             for source in context[:8]:
                 self._add_edge(source, norm, 0.028)
                 self._add_edge(norm, source, 0.014)
+        self._connect_triples(expansion.words, source="self", base=0.055)
 
     def _record_expansion(self, expansion: Expansion) -> None:
         self.db.conn.execute(
             """
             INSERT INTO expansions(
-                turn,input_word,phrase,forward_score,reverse_score,total_score,conflict,depth,created_at
-            ) VALUES(?,?,?,?,?,?,?,?,?)
+                turn,input_word,phrase,forward_score,reverse_score,total_score,
+                conflict,knock,witness,depth,created_at
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?)
             """,
             (
                 self.turn, expansion.source, " ".join(expansion.words), expansion.forward_score,
                 expansion.reverse_score, expansion.total_score, expansion.conflict,
-                expansion.depth, self.now.isoformat(),
+                expansion.knock, expansion.witness, expansion.depth, self.now.isoformat(),
             ),
         )
 
@@ -1382,16 +1733,20 @@ class Walter:
         knock = max(knock_map.values(), default=0.0)
         expansions: list[Expansion] = []
         conflicts = []
+        witnesses = []
         for word in words:
             expansion = self.expand_word(
                 word, words, novelty=novelty, knock=knock_map.get(word, 0.0)
             )
             expansions.append(expansion)
             conflicts.append(expansion.conflict)
+            witnesses.append(expansion.witness)
         mean_conflict = sum(conflicts) / max(1, len(conflicts))
+        mean_witness = sum(witnesses) / max(1, len(witnesses))
         identity, gap = self._reidentify(words + [w for exp in expansions for w in exp.words], "turn")
         meta = self.meta_walter(words, novelty=novelty, conflict=mean_conflict, knock=knock)
         meta.ww_gap = gap
+        meta.witness = mean_witness
         payload = {
             "knock": knock,
             "identity": identity,
@@ -1401,6 +1756,7 @@ class Walter:
             "presence": meta.presence,
             "ww_gap": meta.ww_gap,
             "conflict": meta.conflict,
+            "witness": meta.witness,
             "recursion_pressure": meta.recursion_pressure,
         }
         self.db.conn.execute(
@@ -1421,12 +1777,29 @@ class Walter:
             "turn": self.turn,
         }
 
+    def vocabulary_report(self) -> dict[str, object]:
+        scripts = Counter(word.script for word in self.words.values())
+        roles = Counter(word.role for word in self.words.values())
+        latin = {
+            char: sum(1 for word in self.words.values() if word.initial_key == char)
+            for char in "abcdefghijklmnopqrstuvwxyz"
+        }
+        return {
+            "version": VERSION,
+            "total": len(self.words),
+            "scripts": dict(sorted(scripts.items())),
+            "roles": dict(sorted(roles.items())),
+            "latin_initials": latin,
+            "weak_latin": [char for char, count in latin.items() if count < 10],
+        }
+
     def telemetry(self, meta: MetaState | None = None) -> str:
         meta = meta or self._provisional_meta([], 0.0)
         chamber = max(zip(CHAMBERS, self.chambers), key=lambda item: item[1])
         return (
             f"walt:{meta.forward_bias:.2f} rewalt:{meta.reverse_bias:.2f} "
-            f"conflict:{meta.conflict:.2f} knock:{meta.knock:.2f} ww_gap:{meta.ww_gap:.2f} "
+            f"conflict:{meta.conflict:.2f} witness:{meta.witness:.2f} "
+            f"knock:{meta.knock:.2f} ww_gap:{meta.ww_gap:.2f} "
             f"presence:{meta.presence:.2f} calendar:{meta.calendar.gap:+.2f} "
             f"{chamber[0]}:{chamber[1]:.2f}"
         )
@@ -1445,6 +1818,18 @@ def render_expansion(expansion: Expansion, indent: int = 0) -> list[str]:
     return lines
 
 
+def render_expansion_trace(expansion: Expansion, indent: int = 0) -> list[str]:
+    prefix = "  " * indent
+    lines = [
+        f"{prefix}[{expansion.source}: walt={expansion.forward_score:.2f} "
+        f"rewalt={expansion.reverse_score:.2f} conflict={expansion.conflict:.2f} "
+        f"cross_knock={expansion.knock:.2f} witness={expansion.witness:.2f}]"
+    ]
+    for child in expansion.children:
+        lines.extend(render_expansion_trace(child, indent + 1))
+    return lines
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="walter",
@@ -1457,12 +1842,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--depth", type=int, default=1, help="maximum recursive descent")
     parser.add_argument("--trace", action="store_true", help="show the fingerprints")
     parser.add_argument("--who", action="store_true", help="show both w's")
+    parser.add_argument("--vocab", action="store_true", help="count the drawers")
+    parser.add_argument("--version", action="version", version=f"WALTER {VERSION}")
     return parser
 
 
 def repl(walter: Walter) -> int:
     print("WALTER — Word Attention Lexical Transmutation Emergent Resonance")
-    print("ww.db is listening. /who /state /lab /quit")
+    print("ww.db is listening. /who /state /vocab /lab /quit")
     while True:
         try:
             prompt = input("\n>>> ").strip()
@@ -1482,6 +1869,12 @@ def repl(walter: Walter) -> int:
         if prompt == "/state":
             print(walter.telemetry())
             continue
+        if prompt == "/vocab":
+            report = walter.vocabulary_report()
+            scripts = " ".join(f"{name}:{count}" for name, count in report["scripts"].items())
+            weak = ",".join(report["weak_latin"]) or "none"
+            print(f"vocab: {report['total']} | {scripts} | weak latin: {weak}")
+            continue
         if prompt == "/lab":
             count = walter.ingest_lab(force=False)
             print(f"lab exposures: {count}")
@@ -1491,6 +1884,9 @@ def repl(walter: Walter) -> int:
             for line in render_expansion(expansion):
                 print(line)
         if walter.trace:
+            for expansion in expansions:
+                for line in render_expansion_trace(expansion):
+                    print(line)
             print(f"[{walter.telemetry(meta)}]")
 
 
@@ -1508,6 +1904,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             info = walter.identity()
             print(json.dumps(info, ensure_ascii=False, indent=2))
             return 0
+        if args.vocab:
+            print(json.dumps(walter.vocabulary_report(), ensure_ascii=False, indent=2))
+            return 0
         if args.prompt:
             prompt = " ".join(args.prompt)
             expansions, meta = walter.speak(prompt)
@@ -1515,6 +1914,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 for line in render_expansion(expansion):
                     print(line)
             if args.trace:
+                for expansion in expansions:
+                    for line in render_expansion_trace(expansion):
+                        print(line)
                 print(f"[{walter.telemetry(meta)}]")
             return 0
         return repl(walter)
