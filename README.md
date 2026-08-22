@@ -129,18 +129,6 @@ A strong knock gives the word additional user mass and plasticity. The function 
 
 ---
 
-## witness
-
-The surviving shortlist enters witness(). Every selected word gets one chair and is tested again against nearby legal rivals under the exact left and right neighborhood of the proposed sentence. The margin becomes a survival probability.
-
-Witness also remembers directional triples: left → middle → right
-
-A phrase with a lived three-word history carries testimony that a pile of attractive pairs does not. The final score therefore contains WALT, REWALT, cross-knock, and witness pressure as separate causes. Trace mode prints all four.
-
-# every word gets one chair. no lawyer.  
-
----
-
 ## FLY — Function Lexicon Yield
 
 Walter can read his own Python source, but only conditionally. When `walt()`, `rewalt()`, `bluemath()`, `meta_walter()`, or `walter_knocks()` actually runs, `fly()` inspects that function's source and extracts meaningful identifiers, short comments, and string literals. Those words briefly press on the current lexical field and enter memory with weak **CODE** provenance. Walter does not swallow his entire file every turn. That would not be introspection. That would be Python keywords occupying a house.
