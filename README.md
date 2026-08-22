@@ -11,7 +11,7 @@
 
 **by Arianna Method**
 
-You say a word. Walter does not answer it. Walter takes the word apart, assigns one word to every letter, checks the result from both ends, remembers what won, and quietly changes what the same word means next time.
+You say a word. Walter ain't answer. This dude takes the word apart, assigns one word to every letter, then checks the result from both ends. He remembers what won, and quietly changes what the same word means next time.
 
 No transformer - Walter's done with it. No pretrained weights. No gradient descent. No NumPy. No PyTorch. 1 Python file, 1 SQLite memory called `ww.db`, and a folder named `lab/` because apparently nobody learned anything from TV.
 
@@ -65,7 +65,7 @@ The glyph `WALTER` stays. Its expansion does not. Every turn writes the current 
 
 **REWALT** walks right to left.
 
-Both search the same acronym lattice, but they see different causal neighborhoods. WALT asks what the next word should become. REWALT asks whether the earlier words still make sense once the ending is known.
+Both search the same acronym, but they see different causal neighborhoods. WALT asks what the next word should become. REWALT asks whether the earlier words still make sense once the ending is known.
 
 Their disagreement becomes a real field value:
 
@@ -79,7 +79,7 @@ This is not bidirectional transformer attention. There are no token projections 
 
 ---
 
-## 💊 bluemath
+## BLUEMATH
 
 Walter does not use softmax. Walter uses **bluemath**. `bluemath()` is a deterministic nonlinear selector with history. A candidate gets pressure from context, topology, role, affect, provenance, and calendar state. Repeated victories create obsession. Long winning streaks create suppression.
 
