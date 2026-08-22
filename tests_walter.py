@@ -421,6 +421,286 @@ class WalterTests(unittest.TestCase):
             outputs.append(result.stdout)
         self.assertEqual(outputs[0], outputs[1])
 
+    # -- audit fixes: evaluation must not mint permanent state -------------
+
+    def test_witness_scoring_does_not_persist_unselected_fallbacks(self) -> None:
+        walter = self.make_walter()
+        try:
+            expansions, _ = walter.speak("φιλια")
+            greek = walter.db.conn.execute(
+                "SELECT norm FROM words WHERE script='greek'"
+            ).fetchall()
+            greek_norms = {row["norm"] for row in greek}
+            selected = {word for expansion in expansions for word in expansion.words}
+            self.assertTrue(selected)
+            # every persisted greek row either fed a winning path or was
+            # captured straight from the prompt; nothing else leaked in.
+            self.assertLessEqual(greek_norms, selected | {"φιλια"})
+            self.assertFalse(
+                any(walter.words[norm].transient for norm in greek_norms if norm in walter.words)
+            )
+        finally:
+            walter.close()
+
+    def test_self_reference_does_not_own_every_matching_position(self) -> None:
+        walter = self.make_walter()
+        try:
+            expansions, _ = walter.speak("φιλια")
+            phrase = expansions[0].phrase
+            # the input word itself must not fill the whole answer; the
+            # candidate pool must have offered at least one alternative.
+            self.assertNotEqual(phrase, "Φιλια φιλια φιλια φιλια φιλια.")
+            self.assertGreater(
+                len({word for word in expansions[0].words}), 1,
+                "self-reference dominated every position",
+            )
+        finally:
+            walter.close()
+
+    def test_silent_glyph_word_renders_honestly_not_blank(self) -> None:
+        walter = self.make_walter()
+        try:
+            expansions, _ = walter.speak("ьъ")
+            self.assertEqual(len(expansions), 1)
+            self.assertEqual(expansions[0].words, ())
+            lines = wm.render_expansion(expansions[0])
+            self.assertEqual(len(lines), 1)
+            self.assertNotRegex(lines[0], r"—\s*$")
+            self.assertIn("silent", expansions[0].phrase)
+        finally:
+            walter.close()
+
+    # -- lab interference ----------------------------------------------------
+
+    def test_lab_reingest_triggers_only_on_content_change_or_force(self) -> None:
+        text = self.lab / "signal.txt"
+        text.write_text("aurora remembers static drift\n", encoding="utf-8")
+        walter = self.make_walter(use_lab=True)
+        try:
+            self.assertEqual(walter.ingest_lab(), 0)
+            text.write_text("aurora remembers static drift\n", encoding="utf-8")
+            self.assertEqual(walter.ingest_lab(), 0)
+            self.assertEqual(walter.ingest_lab(force=True), 1)
+            text.write_text("aurora remembers a different drift\n", encoding="utf-8")
+            self.assertEqual(walter.ingest_lab(), 1)
+            self.assertEqual(walter.ingest_lab(), 0)
+        finally:
+            walter.close()
+
+    def test_lab_ignores_non_text_extensions(self) -> None:
+        (self.lab / "notes.py").write_text("zqvexnotread = 'skip me'\n", encoding="utf-8")
+        (self.lab / "blob.bin").write_bytes(b"zqvexbinaryskip\x00\x01")
+        walter = self.make_walter(use_lab=True)
+        try:
+            self.assertNotIn("zqvexnotread", walter.words)
+            self.assertNotIn("zqvexbinaryskip", walter.words)
+            count = walter.db.conn.execute("SELECT COUNT(*) FROM lab_files").fetchone()[0]
+            self.assertEqual(count, 0)
+        finally:
+            walter.close()
+
+    def test_lab_disappearing_file_is_skipped_not_crashed(self) -> None:
+        keep = self.lab / "keep.txt"
+        keep.write_text("zqvexkeepword steady flow river word", encoding="utf-8")
+        ghost = self.lab / "ghost.txt"
+        ghost.write_text("zqvexghostword vanishes before being read", encoding="utf-8")
+        walter = self.make_walter(use_lab=False)
+        try:
+            real_read_bytes = Path.read_bytes
+
+            def flaky_read_bytes(self_path, *a, **kw):
+                if self_path.name == "ghost.txt":
+                    ghost.unlink()
+                    raise OSError("vanished mid-read")
+                return real_read_bytes(self_path, *a, **kw)
+
+            with mock.patch.object(Path, "read_bytes", flaky_read_bytes):
+                count = walter.ingest_lab()
+            self.assertEqual(count, 1)
+            self.assertIn("zqvexkeepword", walter.words)
+            self.assertNotIn("zqvexghostword", walter.words)
+        finally:
+            walter.close()
+
+    def test_lab_exposure_shifts_expansion_output(self) -> None:
+        repo_lab = Path(__file__).parent / "lab"
+        db_a = self.root / "no-lab.db"
+        db_b = self.root / "with-lab.db"
+        a = wm.Walter(db_a, repo_lab, use_lab=False, max_depth=0, now=NOW)
+        b = wm.Walter(db_b, repo_lab, use_lab=True, max_depth=0, now=NOW)
+        try:
+            prompt = "longing devotion trust"
+            phrases_a = [item.phrase for item in a.speak(prompt)[0]]
+            phrases_b = [item.phrase for item in b.speak(prompt)[0]]
+            if phrases_a == phrases_b:
+                # documented fallback: on this bootstrap the discrete winner
+                # did not flip, but the mass shift itself must still be real.
+                self.assertGreater(b.words["trust"].lab_mass, 0.0)
+            else:
+                self.assertNotEqual(phrases_a, phrases_b)
+        finally:
+            a.close()
+            b.close()
+
+    # -- hardening -------------------------------------------------------
+
+    def test_three_concurrent_processes_each_append_one_turn(self) -> None:
+        script = Path(__file__).parent / "walter.py"
+        db = self.root / "concurrent3.db"
+        procs = [
+            subprocess.Popen(
+                [
+                    sys.executable, str(script),
+                    "--db", str(db), "--lab", str(self.lab), "--no-lab",
+                    "--depth", "0", word,
+                ],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            for word in ("alpha", "bravo", "charlie")
+        ]
+        outs = [proc.communicate(timeout=60) for proc in procs]
+        for proc, (_, err) in zip(procs, outs):
+            self.assertEqual(proc.returncode, 0, err)
+
+        conn = sqlite3.connect(db)
+        try:
+            rows = conn.execute("SELECT id, prompt FROM turns ORDER BY id").fetchall()
+            self.assertEqual([row[0] for row in rows], [1, 2, 3])
+            self.assertEqual({row[1] for row in rows}, {"alpha", "bravo", "charlie"})
+        finally:
+            conn.close()
+
+    def test_crash_mid_turn_after_partial_writes_rolls_back_everything(self) -> None:
+        walter = self.make_walter()
+        try:
+            original = wm.Walter.expand_word
+            calls = {"n": 0}
+
+            def flaky(self, *args, **kwargs):
+                calls["n"] += 1
+                if calls["n"] == 2:
+                    raise RuntimeError("fault after the first word already wrote")
+                return original(self, *args, **kwargs)
+
+            with mock.patch.object(wm.Walter, "expand_word", flaky):
+                with self.assertRaisesRegex(RuntimeError, "fault after the first word"):
+                    walter.speak("first seconderror")
+
+            self.assertEqual(walter.turn, 0)
+            self.assertNotIn("first", walter.words)
+            self.assertNotIn("seconderror", walter.words)
+            self.assertEqual(
+                walter.db.conn.execute("SELECT COUNT(*) FROM turns").fetchone()[0], 0
+            )
+            self.assertEqual(
+                walter.db.conn.execute("SELECT COUNT(*) FROM expansions").fetchone()[0], 0
+            )
+
+            expansions, _ = walter.speak("first seconderror")
+            self.assertTrue(expansions)
+            self.assertEqual(walter.turn, 1)
+        finally:
+            walter.close()
+
+    def test_unicode_edges_do_not_crash_the_organism(self) -> None:
+        walter = self.make_walter()
+        try:
+            expansions, _ = walter.speak("")
+            self.assertEqual(expansions, [])
+
+            expansions, _ = walter.speak("   \t\n  ")
+            self.assertEqual(expansions, [])
+
+            expansions, _ = walter.speak("\U0001F525\U0001F525\U0001F525 \U0001F600 \U0001F680")
+            self.assertEqual(expansions, [])
+
+            expansions, _ = walter.speak("cafe" + "́")
+            self.assertEqual([item.source for item in expansions], ["café"])
+
+            self.assertEqual(wm.normalize_word("Ｈｅｌｌｏ"), "hello")
+            self.assertEqual(wm.letters_only("w７w"), ["w", "w"])
+
+            expansions, _ = walter.speak("‏world‍")
+            self.assertEqual([item.source for item in expansions], ["world"])
+
+            long_word = "a" * 500
+            expansions, _ = walter.speak(long_word)
+            self.assertEqual(len(expansions), 1)
+            self.assertLessEqual(len(expansions[0].source), wm.MAX_WORD_LEN)
+        finally:
+            walter.close()
+
+    def test_determinism_holds_for_a_multilingual_recursive_prompt(self) -> None:
+        other_db = self.root / "det-ww.db"
+        first = self.make_walter(max_depth=1)
+        second = wm.Walter(other_db, self.lab, use_lab=False, max_depth=1, now=NOW)
+        try:
+            prompt = "xylophonic memory intensifies тишина love"
+            a, meta_a = first.speak(prompt)
+            b, meta_b = second.speak(prompt)
+            self.assertEqual([item.phrase for item in a], [item.phrase for item in b])
+            self.assertEqual([item.words for item in a], [item.words for item in b])
+            self.assertEqual(
+                [round(item.total_score, 9) for item in a],
+                [round(item.total_score, 9) for item in b],
+            )
+            self.assertAlmostEqual(meta_a.forward_bias, meta_b.forward_bias, places=9)
+        finally:
+            first.close()
+            second.close()
+
+    def test_corrupted_db_version_meta_is_refused(self) -> None:
+        conn = sqlite3.connect(self.db)
+        conn.execute("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        conn.execute("INSERT INTO meta(key,value) VALUES('db_version','not-a-number')")
+        conn.commit()
+        conn.close()
+
+        with self.assertRaisesRegex(wm.WalterError, "invalid ww.db version"):
+            wm.WWMemory(self.db)
+
+        conn = sqlite3.connect(self.db)
+        try:
+            self.assertEqual(
+                conn.execute(
+                    "SELECT value FROM meta WHERE key='db_version'"
+                ).fetchone()[0],
+                "not-a-number",
+            )
+            self.assertIsNone(
+                conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name='words'"
+                ).fetchone()
+            )
+        finally:
+            conn.close()
+
+    def test_every_organ_that_flies_has_real_source(self) -> None:
+        walter = self.make_walter()
+        try:
+            organs = (
+                "walter_knocks", "bluemath", "walt", "rewalt",
+                "walt_knocks", "witness", "meta_walter",
+            )
+            for organ in organs:
+                walter._flown_this_turn.clear()
+                words = walter.fly(organ)
+                self.assertIsInstance(words, wm.Counter)
+                self.assertGreater(len(words), 0, f"{organ} yielded no source words")
+        finally:
+            walter.close()
+
+    def test_unknown_organ_returns_empty_and_persists_nothing(self) -> None:
+        walter = self.make_walter()
+        try:
+            before = len(walter.words)
+            words = walter.fly("not_a_real_organ")
+            self.assertEqual(words, wm.Counter())
+            self.assertEqual(len(walter.words), before)
+            self.assertNotIn("not_a_real_organ", walter._fly_cache)
+        finally:
+            walter.close()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

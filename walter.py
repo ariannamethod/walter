@@ -20,6 +20,7 @@ import re
 import sqlite3
 import sys
 import textwrap
+import time
 import tokenize
 import unicodedata
 from collections import Counter, defaultdict
@@ -275,6 +276,7 @@ class WordState:
     streak: int = 0
     last_win_turn: int = -999999
     chambers: tuple[float, ...] = (0.0,) * 6
+    transient: bool = False
 
     @property
     def total_mass(self) -> float:
@@ -313,7 +315,7 @@ class Expansion:
     @property
     def phrase(self) -> str:
         if not self.words:
-            return ""
+            return "(silent glyphs only)."
         surfaces = list(self.words)
         surfaces[0] = smart_capitalize(surfaces[0])
         return " ".join(surfaces).rstrip(".?!") + "."
@@ -531,10 +533,20 @@ class WWMemory:
     def __init__(self, path: Path):
         self.path = path
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.conn = sqlite3.connect(path)
+        self.conn = sqlite3.connect(path, timeout=30.0)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys=ON")
-        self.conn.execute("PRAGMA journal_mode=WAL")
+        # first-ever WAL switch on a brand-new file can collide with a sibling
+        # process doing the same thing at the same instant. busy_timeout does
+        # not always cover this one; a few short retries do.
+        for attempt in range(5):
+            try:
+                self.conn.execute("PRAGMA journal_mode=WAL")
+                break
+            except sqlite3.OperationalError:
+                if attempt == 4:
+                    raise
+                time.sleep(0.2 * (attempt + 1))
         self.conn.execute("PRAGMA synchronous=NORMAL")
         try:
             self._schema()
@@ -1094,6 +1106,10 @@ class Walter:
         prompt = mean_vector(vectors)
         return tuple(0.65 * p + 0.35 * s for p, s in zip(prompt, self.chambers))
 
+    def _context_is_multilingual(self, context: Sequence[str]) -> bool:
+        scripts = {script_of(word) for word in context if any(ch.isalpha() for ch in word)}
+        return len(scripts) > 1
+
     def _update_chambers(self, prompt: str, words: Sequence[str]) -> None:
         prompt_vector = self._context_vector(words)
         intensity = 1.0
@@ -1216,7 +1232,40 @@ class Walter:
         novelty = new_count / max(1, len(words))
         return words, knocks, novelty
 
-    def _candidate_pool(self, glyph: str, target_script: str) -> list[WordState]:
+    # a name minted mid-thought. it does not exist until it is chosen.
+    def _transient_word(self, norm: str, surface: str) -> WordState:
+        norm = normalize_word(norm)
+        existing = self.words.get(norm)
+        if existing is not None:
+            return existing
+        exact = first_alpha(norm)
+        word = WordState(
+            norm=norm,
+            surface=surface,
+            initial_exact=exact,
+            initial_key=initial_key(exact),
+            script=script_of(norm),
+            role="unknown",
+            self_mass=0.02,
+            exposures=0.02,
+            first_turn=self.turn,
+            last_turn=self.turn,
+            chambers=self._hash_chambers(norm),
+            transient=True,
+        )
+        self.words[norm] = word
+        return word
+
+    def _promote_transients(self, path: Sequence[str]) -> None:
+        for norm in path:
+            word = self.words.get(norm)
+            if word is not None and word.transient:
+                word.transient = False
+                self._index_word(word)
+
+    def _candidate_pool(
+        self, glyph: str, target_script: str, input_word: str = ""
+    ) -> list[WordState]:
         exact = strip_marks(glyph)
         key = initial_key(exact)
         norms: set[str] = set(self.by_exact.get(exact, set()))
@@ -1226,10 +1275,14 @@ class Walter:
                 if bucket_key.startswith(key[:1]) or key.startswith(bucket_key[:1]):
                     norms.update(bucket)
         candidates = [self.words[norm] for norm in norms if norm in self.words]
-        if not candidates:
-            fallback = normalize_word(glyph)
-            word = self._upsert_word(fallback, fallback, "self", 0.02, role="unknown")
-            candidates = [word]
+        # a drawer holding only the input word's own name is not a drawer.
+        self_reference_only = bool(candidates) and all(
+            word.norm == input_word for word in candidates
+        )
+        if not candidates or self_reference_only:
+            fallback = self._transient_word(glyph, glyph)
+            if fallback.norm not in {word.norm for word in candidates}:
+                candidates.append(fallback)
         same = [word for word in candidates if word.script == target_script]
         foreign = [word for word in candidates if word.script != target_script]
         if target_script != "other" and len(same) >= 8:
@@ -1278,22 +1331,20 @@ class Walter:
     def _raw_candidate_score(
         self,
         candidate: WordState,
-        glyph: str,
+        exact: str,
+        key: str,
         position: int,
         total: int,
         context: Sequence[str],
         context_vector: Sequence[float],
+        target_script: str,
+        multilingual: bool,
         previous: str | None,
         next_word: str | None,
         used: set[str],
         meta: MetaState,
         input_word: str,
     ) -> float:
-        exact = strip_marks(glyph)
-        key = initial_key(exact)
-        target_script = script_of(input_word)
-        context_scripts = {script_of(word) for word in context if any(ch.isalpha() for ch in word)}
-        multilingual = len(context_scripts) > 1
         score = 0.0
         score += 1.65 if candidate.initial_exact == exact else 0.0
         score += 0.78 if candidate.initial_key == key else -0.25
@@ -1337,17 +1388,21 @@ class Walter:
     ) -> list[PathScore]:
         self.fly("walt")
         context_vector = self._context_vector(context)
+        target_script = script_of(input_word)
+        multilingual = self._context_is_multilingual(context)
         beam = [PathScore((), 0.0)]
         for position, glyph in enumerate(glyphs):
-            candidates = self._candidate_pool(glyph, script_of(input_word))
+            exact = strip_marks(glyph)
+            key = initial_key(exact)
+            candidates = self._candidate_pool(glyph, target_script, input_word)
             expanded: list[PathScore] = []
             for path in beam:
                 previous = path.words[-1] if path.words else None
                 used = set(path.words)
                 for candidate in candidates:
                     raw = self._raw_candidate_score(
-                        candidate, glyph, position, len(glyphs), context, context_vector,
-                        previous, None, used, meta, input_word,
+                        candidate, exact, key, position, len(glyphs), context, context_vector,
+                        target_script, multilingual, previous, None, used, meta, input_word,
                     )
                     score = path.score + self.bluemath(candidate, raw, meta)
                     expanded.append(PathScore(path.words + (candidate.norm,), score))
@@ -1366,19 +1421,23 @@ class Walter:
     ) -> list[PathScore]:
         self.fly("rewalt")
         context_vector = self._context_vector(context)
+        target_script = script_of(input_word)
+        multilingual = self._context_is_multilingual(context)
         beam = [PathScore((), 0.0)]
         positions = list(range(len(glyphs) - 1, -1, -1))
         for position in positions:
             glyph = glyphs[position]
-            candidates = self._candidate_pool(glyph, script_of(input_word))
+            exact = strip_marks(glyph)
+            key = initial_key(exact)
+            candidates = self._candidate_pool(glyph, target_script, input_word)
             expanded: list[PathScore] = []
             for path in beam:
                 next_word = path.words[0] if path.words else None
                 used = set(path.words)
                 for candidate in candidates:
                     raw = self._raw_candidate_score(
-                        candidate, glyph, position, len(glyphs), context, context_vector,
-                        None, next_word, used, meta, input_word,
+                        candidate, exact, key, position, len(glyphs), context, context_vector,
+                        target_script, multilingual, None, next_word, used, meta, input_word,
                     )
                     score = path.score + self.bluemath(candidate, raw, meta)
                     expanded.append(PathScore((candidate.norm,) + path.words, score))
@@ -1520,25 +1579,28 @@ class Walter:
             return 0.0
         context_vector = self._context_vector(context)
         target_script = script_of(input_word)
+        multilingual = self._context_is_multilingual(context)
         survived: list[float] = []
         for position, chosen in enumerate(path):
             previous = path[position - 1] if position else None
             next_word = path[position + 1] if position + 1 < len(path) else None
             used = set(path)
             used.discard(chosen)
+            exact = strip_marks(glyphs[position])
+            key = initial_key(exact)
             chosen_state = self.words[chosen]
             chosen_raw = self._raw_candidate_score(
-                chosen_state, glyphs[position], position, len(path), context,
-                context_vector, previous, next_word, used, meta, input_word,
+                chosen_state, exact, key, position, len(path), context,
+                context_vector, target_script, multilingual, previous, next_word, used, meta, input_word,
             )
             chosen_blue = self.bluemath(chosen_state, chosen_raw, meta)
             rival = -math.inf
-            for candidate in self._candidate_pool(glyphs[position], target_script)[:24]:
+            for candidate in self._candidate_pool(glyphs[position], target_script, input_word)[:24]:
                 if candidate.norm == chosen:
                     continue
                 raw = self._raw_candidate_score(
-                    candidate, glyphs[position], position, len(path), context,
-                    context_vector, previous, next_word, used, meta, input_word,
+                    candidate, exact, key, position, len(path), context,
+                    context_vector, target_script, multilingual, previous, next_word, used, meta, input_word,
                 )
                 rival = max(rival, self.bluemath(candidate, raw, meta))
             margin = 2.0 if rival == -math.inf else chosen_blue - rival
@@ -1673,6 +1735,7 @@ class Walter:
             norm, path, fscore, rscore, total, conflict, cross_knock, seen, depth
         )
         if learn:
+            self._promote_transients(expansion.words)
             self._learn_expansion(expansion, context)
             self._record_expansion(expansion)
         if allow_recursion and depth < self.max_depth:
