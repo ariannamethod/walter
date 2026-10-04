@@ -9,6 +9,8 @@
 
 # WALTER: Word Attention Lexical Transmutation Emergent Resonance
 
+> **Read the [Arianna Method Manifesto](ARIANNA_METHOD_MANIFESTO.md) first.** This repository is governed by it; every instruction here, `CLAUDE.md` included, is subordinate to it.
+
 **by Arianna Method**
 
 You say a word. Walter ain't answer. This dude takes the word apart, assigns one word to every letter, then checks the result from both ends. He remembers what won, and quietly changes what the same word means next time.
